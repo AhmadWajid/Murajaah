@@ -81,6 +81,7 @@ export function unpack(annotations: Annotations, corpus: Corpus, reference: stri
  * specific/important one for display.
  */
 function hukumPriority(hukumId: string): number {
+  if (['munfasil', 'silah', 'arid'].includes(hukumId)) return 2
   // Madd — necessary (6 counts) is most specific
   if (hukumId.startsWith('madd-lazim')) return 1
   // Madd — obligatory connected (4-5 counts)
@@ -106,6 +107,9 @@ function hukumPriority(hukumId: string): number {
   if (hukumId.startsWith('iqlab')) return 3
   if (hukumId.startsWith('ikhfa')) return 4
   if (hukumId.startsWith('izhar')) return 5
+
+  // Keep the corpus color when a local cue shares a letter.
+  if (hukumId === 'hams-sukoon') return 7
 
   // Default: middle priority
   return 3

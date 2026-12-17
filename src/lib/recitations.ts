@@ -339,7 +339,8 @@ export async function getAyahTimings(
       return normalized;
     })();
     timingsInflight.set(key, promise);
-    promise.finally(() => timingsInflight.delete(key));
+    const clear = () => timingsInflight.delete(key);
+    promise.then(clear, clear);
   }
   return promise;
 }
@@ -366,23 +367,14 @@ export async function getAyahAudioPlan(
   }
 
   const url = getSurahAudioUrl(surah, reciterId);
-  try {
-    const timings = await getAyahTimings(reciter.numericId, surah);
-    const t = timings.find((x) => x.ayah_number === ayah);
-    if (t) {
-      return {
-        url,
-        mode: 'surah',
-        segmentStart: t.start_time / 1000,
-        segmentEnd: t.end_time / 1000,
-      };
-    }
-  } catch (err) {
-    console.error('Failed to load ayah timings, falling back to full-surah playback:', err);
+  const timings = await getAyahTimings(reciter.numericId, surah);
+  const t = timings.find(x => x.ayah_number === ayah);
+  // Never substitute the start of a whole chapter for a requested ayah.
+  if (!t || !Number.isFinite(t.start_time) || !Number.isFinite(t.end_time) ||
+      t.start_time < 0 || t.end_time <= t.start_time) {
+    throw new Error('Ayah timing unavailable');
   }
-
-  // Fallback: play the whole surah file from the start.
-  return { url, mode: 'surah', segmentStart: 0, segmentEnd: 0 };
+  return { url, mode: 'surah', segmentStart: t.start_time / 1000, segmentEnd: t.end_time / 1000 };
 }
 
 /**

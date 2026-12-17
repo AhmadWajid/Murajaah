@@ -15,9 +15,9 @@ interface TopicRule {
   description: string;
 }
 
-// The 7 topics from the quranpedia tajweed engine corpus.
+// Quranpedia topics and the local Hams cue.
 // Colour carries the topic; text carries the ruling.
-const TAJWEED_TOPICS: TopicRule[] = [
+export const TAJWEED_TOPICS: TopicRule[] = [
   {
     id: 'tafkheem-tarqeeq',
     name: 'tafkheem-tarqeeq',
@@ -64,7 +64,25 @@ const TAJWEED_TOPICS: TopicRule[] = [
     color: TOPIC_COLORS['madd'],
     arabicName: 'المد',
     englishName: 'Prolongation (Madd)',
-    description: 'Madd tabi\'i (natural, 2 counts), madd muttasil (connected, 4-5 counts), madd munfasil (separated, 2-4-5 counts), and madd lazim (necessary, 6 counts).',
+    description: 'Madd tabi\'i (natural, 2 counts), madd muttasil (connected, 4-5 counts), madd munfasil (separated, 4 or 5 counts), and madd lazim (necessary, 6 counts).',
+  },
+  {
+    id: 'wasl', name: 'wasl', color: TOPIC_COLORS.wasl, arabicName: TOPIC_ARABIC_NAMES.wasl,
+    englishName: TOPIC_ENGLISH_NAMES.wasl,
+    description: 'Hamzat al-wasl, sun and moon lam, and letters marked with a zero. Tap a word to check how to read it.',
+  },
+  {
+    id: 'waqf', name: 'waqf', color: TOPIC_COLORS.waqf, arabicName: TOPIC_ARABIC_NAMES.waqf,
+    englishName: TOPIC_ENGLISH_NAMES.waqf,
+    description: 'Pause signs and brief breathless stops. The sound guide assumes a stop at the end of each ayah.',
+  },
+  {
+    id: 'hams',
+    name: 'hams',
+    color: TOPIC_COLORS.hams,
+    arabicName: TOPIC_ARABIC_NAMES.hams,
+    englishName: TOPIC_ENGLISH_NAMES.hams,
+    description: 'Gentle breath flow on ف ح ث ه ش خ ص س ك ت. Highlighted here with written sukoon. On ت and ك, release the breath after closure.',
   },
   {
     id: 'qalqalah',
@@ -87,7 +105,7 @@ export function TajweedPalette({ className = '', showDetails = true }: TajweedPa
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <span className="text-lg">Tajweed Rules</span>
-          <Badge variant="secondary">7 Topics · 182 Rules</Badge>
+          <Badge variant="secondary">{TAJWEED_TOPICS.length} topics</Badge>
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -129,7 +147,7 @@ export function TajweedPalette({ className = '', showDetails = true }: TajweedPa
 
         <div className="text-xs text-gray-500 text-center">
           <p>Colour carries the topic; hover text carries the ruling.</p>
-          <p className="mt-1">Powered by the quranpedia tajweed engine — 182 scholar-authored rules.</p>
+          <p className="mt-1">Quranpedia · Quran Lab · Murajaah reading cues</p>
         </div>
       </CardContent>
     </Card>

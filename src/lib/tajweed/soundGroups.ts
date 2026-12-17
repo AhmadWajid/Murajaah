@@ -1,0 +1,115 @@
+import type { Breakdown, Mark } from './study'
+
+type Word = Breakdown['pronunciation'][number]
+type Sound = Word['sounds'][number]
+
+const letters: Record<string, [string, string]> = {
+  hamza:['ء','Hamza'], beh:['ب','Bāʾ'], teh:['ت','Tāʾ'], theh:['ث','Thāʾ'],
+  jeem:['ج','Jīm'], hah:['ح','Ḥāʾ'], khah:['خ','Khāʾ'], dal:['د','Dāl'],
+  thal:['ذ','Dhāl'], reh:['ر','Rāʾ'], zain:['ز','Zāy'], seen:['س','Sīn'],
+  sheen:['ش','Shīn'], sad:['ص','Ṣād'], dad:['ض','Ḍād'], tah:['ط','Ṭāʾ'],
+  zah:['ظ','Ẓāʾ'], ain:['ع','ʿAyn'], ghain:['غ','Ghayn'], feh:['ف','Fāʾ'],
+  qaf:['ق','Qāf'], kaf:['ك','Kāf'], lam:['ل','Lām'], meem:['م','Mīm'],
+  noon:['ن','Nūn'], heh:['ه','Hāʾ'], waw:['و','Wāw'], yeh:['ي','Yāʾ'],
+  hamza_musahhala:['ء','Eased hamza'], noon_mukhfah:['ن','Hidden nūn'], meem_mukhfah:['م','Hidden mīm'],
+}
+const countOptions = new Intl.ListFormat('en', {type: 'disjunction'})
+const short: Record<string, [string, string, string]> = {
+  damma:['ُ','Dammah','u'], kasra:['ِ','Kasrah','i'], fatha:['َ','Fathah','a'], fatha_imala:['َ','Imalah',''],
+}
+const long: Record<string, [string, string, string]> = {
+  alef_madd:['ا','ā','alif'], waw_madd:['و','ū','wāw'], yeh_madd:['ي','ī','yāʾ'], alef_imala:['ا','','alif'],
+}
+
+function describe(phones: Sound[], word: string) {
+  const [sound, vowel, madd] = phones
+  const [base, name] = letters[sound.base]
+  const codes = phones.flatMap(p => p.ruleIds ?? [])
+  const has = (code: string) => codes.includes(code)
+  const heavy = sound.tafkheem !== 'moraqaq'
+  const hidden = sound.base.endsWith('_mukhfah')
+  const sakin = !vowel && !sound.geminated && !hidden
+  const hams = sakin && sound.sifat?.hams_or_jahr === 'hams'
+  const vowelMark = vowel ? short[vowel.base][0] : sakin ? 'ْ' : ''
+  const glyph = base + (sound.geminated ? 'ّ' : '') + vowelMark + (madd ? long[madd.base][0] : '')
+  const counts = madd?.length?.allowed ?? (!sound.ghunna ? sound.length?.allowed : undefined)
+  const duration = counts && countOptions.format(counts.map(String))
+  const nasal = sound.ghunna && sound.ghunna !== 'asl'
+  const topicId = sound.qalqalah ? 'qalqalah' : hams ? 'hams' : nasal ? 'mushaddadatan'
+    : counts ? 'madd' : heavy ? 'tafkheem-tarqeeq' : 'letter'
+  const rule = sound.qalqalah ? 'Qalqalah' : hams ? 'Hams' : nasal ? 'Ghunnah'
+    : counts ? 'Madd' : sound.geminated ? 'Shaddah' : hidden ? 'Ikhfa' : vowel ? short[vowel.base][1] : 'Sukoon'
+  const tips: string[] = []
+  if (has('R122_TAA_MARBUTA_WAQF')) tips.push('Read the tāʾ marbūṭah as a hāʾ when stopping.')
+  else if (has('R133_R160_IDGHAM_KAMIL') && word.includes('ٱل'+base))
+    tips.push('Merge the lām into a doubled ' + (heavy ? 'heavy ' : '') + name.toLowerCase() + '.')
+  else if (sound.geminated) tips.push('Double the ' + name.toLowerCase() + (heavy ? ' with a full, heavy sound.' : '.'))
+  else if (sound.base === 'reh' || heavy) tips.push(heavy ? 'Give the letter a full, heavy sound.' : 'Keep the rāʾ light.')
+  if (sound.qalqalah) tips.push('Release with a brief echo, without adding a vowel.')
+  if (hams) tips.push(sound.base === 'teh' || sound.base === 'kaf'
+    ? 'Release a little breath after the closure, without a vowel.'
+    : 'Let the breath flow gently with no vowel.')
+  if (nasal) tips.push(sound.length ? 'Hold the nasal sound for '+sound.length.allowed.join(' / ')+' counts.' : 'Let the sound resonate through the nose.')
+  if (has('R221_IMALA')) tips.push('Incline the alif toward a yāʾ sound'+(duration ? ' for '+duration+' counts.' : '.'))
+  else if (counts) tips.push('Hold the ' + (madd ? 'long “'+long[madd.base][1]+'”' : 'sound') + ' for '+duration+' counts.')
+  if (sound.sakt_after) tips.push('Pause briefly without taking a breath.')
+  if (!tips.length) tips.push(vowel ? 'Read with a short “' + short[vowel.base][2] + '” sound.'
+    : hidden ? 'Conceal the sound before the next letter.' : 'Pronounce the letter without a vowel.')
+  return { phones, base, name, rule, glyph, topicId, tip: tips.join(' '), vowel: vowel && short[vowel.base][1] }
+}
+
+// A written word and its spoken sounds are not always one-to-one. Only point
+// at letters whose position agrees when matching from both directions.
+export function soundGroups(word: Word) {
+  const units: Sound[][] = []
+  for (const sound of word.sounds) {
+    if (sound.kind === 'consonant') units.push([sound])
+    else units[units.length-1].push(sound)
+  }
+  const groups = units.map(unit => describe(unit, word.text))
+  const chars = Array.from(word.text)
+  const normalized = chars.map(c => c.replace(/[أإؤئٱ]/u, 'ء'))
+  let cursor = 0
+  const starts = groups.map(group => {
+    const start = normalized.indexOf(group.base, cursor)
+    if (start >= 0) cursor = start+1
+    return start
+  })
+  cursor = chars.length
+  const ends = groups.slice().reverse().map(group => {
+    const index = cursor ? normalized.lastIndexOf(group.base, cursor-1) : -1
+    if (index >= 0) cursor = index
+    return index
+  }).reverse()
+  return groups.map((group, i) => {
+    const start = starts[i]
+    let range: Mark | undefined
+    let carrier: number | undefined
+    if (start >= 0 && start === ends[i] && !group.phones.some(p => p.ruleIds?.includes('R011_MUQATTAAT'))) {
+      let end = start + 1
+      while (end < chars.length && /\p{M}/u.test(chars[end])) end++
+      const madd = group.phones[2]
+      if (madd && end !== starts[i+1] && (chars[end] === long[madd.base][0] ||
+        (madd.base === 'alef_madd' && chars[end] === 'ى'))) {
+        carrier = end
+        end++
+        while (end < chars.length && /\p{M}/u.test(chars[end])) end++
+      }
+      range = {start, end, topicId: group.topicId}
+    }
+    // Prefer the printed dagger alif and sukoon when they match the sound.
+    // At a stop or an assimilation, the spoken form may differ from the ink.
+    const ink = range ? word.text.slice(range.start, range.end) : ''
+    const glyph = (ink.includes('ٰ') && group.phones[2]?.base === 'alef_madd') ||
+      (ink.endsWith('ۡ') && group.glyph.endsWith('ْ')) ? ink : group.glyph
+    // A separately written madd sign belongs to the carrier. Keep the
+    // consonant and vowel in one teaching step but give each its own band.
+    if (range && carrier !== undefined && range.topicId === 'madd' && chars[carrier+1] === 'ٓ') {
+      const consonant = { start, end: carrier, topicId: 'letter' }
+      const extension = { ...range, start: carrier }
+      const name = group.name + ' + ' + long[group.phones[2].base][2]
+      return {...group, name, glyph: ink, range: extension, marks: [consonant, extension]}
+    }
+    return {...group, glyph, range, marks: range ? [range] : []}
+  })
+}

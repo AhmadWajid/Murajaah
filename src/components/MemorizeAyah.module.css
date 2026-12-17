@@ -1,0 +1,93 @@
+.panel {
+  cursor:default;
+  text-align:left;
+  container-type:inline-size;
+  --focus-fill:color-mix(in srgb, #edb443 30%, var(--card));
+  --phrase-fill:color-mix(in srgb, var(--primary) 14%, var(--card));
+}
+.panel button, .panel summary, .panel a {cursor:pointer}
+.panel :focus-visible {outline:2px solid var(--ring);outline-offset:2px}
+.panel svg {width:16px;height:16px;flex-shrink:0}
+.arabic {text-align:right}
+.arabic [data-phrase],.arabic [aria-pressed=true] {
+  background:var(--phrase-fill);box-shadow:0 0 0 2px var(--phrase-fill);
+}
+.arabic [aria-pressed=true] {background:var(--focus-fill);box-shadow:0 0 0 2px var(--focus-fill)}
+.arabic [aria-hidden=true] {user-select:none}
+.bar,.steps,.tools,.recall {
+  display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  font-size:13px;font-weight:550;line-height:1.4;
+}
+.guide {margin:6px -6px -6px;padding-top:4px;min-height:42px}
+@media (min-height:560px) {
+  .guide {position:sticky;bottom:0;background:var(--card)}
+}
+.bar {color:var(--muted-foreground)}
+.steps,.bar > [role=status] {margin-right:auto}
+.steps {color:var(--primary);gap:2px;font-variant-numeric:tabular-nums}
+.bar button,.tools button,.recall button,.connection,.sources > summary {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:8px;
+  min-height:38px;padding:0 8px;
+}
+.bar button {min-width:36px}
+.short {display:none}
+.bar [aria-expanded=true] {background:var(--secondary);color:var(--primary)}
+.caption {display:block;margin-top:6px}
+.bar button:disabled {opacity:.35;cursor:default}
+.panel button:not(:disabled):hover,.sources > summary:hover {background:var(--secondary);color:var(--primary)}
+.tint[data-tone] {background:var(--phrase-fill);border-radius:3px}
+.tint[data-tone=context] {background:var(--secondary);color:var(--primary)}
+.tint[data-tone=word] {background:var(--focus-fill);color:var(--foreground)}
+.excerpt {margin-top:12px;line-height:1.65}
+.excerpt small {color:var(--muted-foreground)}
+.meaning {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  margin:2px 6px 4px;padding:6px 0 10px;border-bottom:1px solid var(--border);
+}
+.gloss {
+  display:flex;align-items:center;gap:12px;min-width:0;
+  max-height:24dvh;overflow:auto;overflow-wrap:anywhere;
+  font-size:15px;font-weight:500;line-height:1.45;
+}
+.gloss bdi {
+  flex-shrink:0;max-width:44%!important;
+  font-size:25px!important;line-height:1.75;color:var(--primary);
+}
+.gloss small {display:block;color:var(--muted-foreground);font-size:12px;font-weight:400}
+.gloss a:hover {text-decoration:underline;text-underline-offset:3px}
+.wordNav {display:flex;flex-shrink:0;color:var(--primary)}
+.wordNav button {display:grid;place-items:center;width:36px;height:40px;border-radius:8px}
+.wordNav button:disabled {opacity:.35;cursor:default}
+.recall {color:var(--muted-foreground);justify-content:space-between;margin-top:10px}
+.recall button {background:var(--secondary);color:var(--primary);padding:0 12px}
+.tools {gap:12px;margin:2px -5px 0}
+.tools button {padding:0 5px;color:var(--muted-foreground)}
+.options {margin-top:12px}
+.sources > summary {padding:0 6px;margin-left:-6px;font-weight:550;list-style:none}
+.sources > summary::-webkit-details-marker {display:none}
+.sources[open] > summary svg:last-child {transform:rotate(180deg)}
+.quote bdi {font-size:26px!important;line-height:1.8}
+.caption,.foot,.sources,.connection {font-size:13px;color:var(--muted-foreground)}
+.foot {font-size:12px;font-weight:400;margin-top:2px}
+.connection {color:var(--primary);font-weight:600}
+.quote {padding:4px 14px;margin:12px 0}
+.sources {margin-top:4px;line-height:1.6}
+.sources a,.quote a {color:var(--primary);text-decoration:underline;text-underline-offset:3px;font-size:13px}
+.sources p {white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
+.sources details {margin:8px 0}
+.quote {text-align:right;border-inline:0 solid var(--border);border-inline-end-width:3px}
+.quote p {font:20px/1.8 "Geeza Pro","Noto Naskh Arabic",serif}
+@container (max-width:470px) {
+  .long,.words svg {display:none}
+  .short {display:inline}
+  .bar,.steps {gap:1px;font-size:12px}
+  .bar button {min-width:34px;min-height:40px;padding:0 5px;gap:4px}
+  .gloss {gap:8px;font-size:14px}
+  .wordNav button {width:32px}
+  .tools {gap:4px}
+}
+@container (max-width:320px) {
+  .hide svg {display:none}
+  .bar button {padding:0 4px;min-width:32px}
+  .tools {font-size:12px;gap:1px}
+}

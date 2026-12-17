@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Hifdh · Chapter review</title>
+<style>
+@font-face{font-family:Hafs;src:url("https://static-cdn.tarteel.ai/qul/fonts/UthmanicHafs_V22.woff2?v=3.3") format("woff2");font-display:swap}
+*{box-sizing:border-box}
+:root{--paper:#f8f8f4;--ink:#18352e;--muted:#50665f;--green:#086550;--line:#dae4df;--mint:#e8f3ed}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.55 system-ui,sans-serif}
+header,main,footer,nav>div{width:min(100% - 36px,760px);margin:auto}
+header{padding:22px 0 8px;border-top:4px solid var(--green)}
+h1{font:normal 36px Georgia,serif;margin:4px 0 0}
+p{margin:.35em 0}
+.label,.group{font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:650;color:var(--green)}
+.secondary,footer,small{color:var(--muted);font-size:14px}
+nav{background:var(--paper);position:sticky;top:0;z-index:2;border-bottom:1px solid var(--line)}
+nav>div,.group,.row{display:flex;gap:10px;align-items:center;justify-content:space-between}
+nav>div{padding:10px 0}
+a,button,select,summary{color:var(--green);font:inherit;cursor:pointer;text-underline-offset:3px}
+button{padding:0;border:0;background:none}
+nav button,select,.next{border:1px solid #ceded7;border-radius:10px;padding:9px 14px;background:white;font-weight:550}
+select{max-width:48%}
+button:disabled{opacity:.45;cursor:auto}
+a:focus-visible,button:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid #c48622;outline-offset:2px}
+section{background:white;border:1px solid var(--line);border-radius:15px;margin:18px 0}
+.group{border-radius:15px 15px 0 0;padding:9px 22px;background:var(--mint);flex-wrap:wrap}
+.group a{text-transform:none;letter-spacing:0;font-size:14px}
+article{padding:16px 24px;scroll-margin-top:80px}
+article+article{border-top:1px solid var(--line)}
+[lang=ar]{font:normal 34px/2 Hafs,"Geeza Pro","Noto Naskh Arabic",serif}
+.arabic{margin:0 0 7px;word-spacing:2px}
+.arabic button{font:inherit;color:inherit;line-height:1.8;border-radius:6px}
+.english{font-size:18px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext}
+.english .related{background:#e1f1e8}
+.english .related.space{box-shadow:0 0 0 1px #e1f1e8}
+.english .on.space{box-shadow:0 0 0 1px #fff0bb}
+.english span.on,.arabic button[aria-pressed=true],.tile[aria-pressed=true]{background:#fff0bb;color:#513900}
+.english span.on{border-radius:3px}
+.toggle,summary{font-size:14px;font-weight:600;padding:8px 0;text-align:left}
+.toggle{min-height:40px}
+.toggle:before{content:"＋";margin-right:6px}
+.toggle[aria-expanded=true]:before{content:"−"}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px}
+.tile{background:#f3f7f3;border-radius:9px;padding:8px;color:var(--ink);overflow-wrap:anywhere}
+.tile bdi{display:block;font-size:26px}
+.tile span{font-size:14px;display:block}
+.tile .shared{font-size:13px;font-weight:550;color:#386b5f}
+.hint{font-size:14px;margin:8px 0 0;color:var(--muted)}
+aside{border-inline-start:3px solid #a4c8b6;padding:3px 12px;margin:6px 0 10px}
+aside [lang=ar]{font:20px/1.8 "Geeza Pro","Noto Naskh Arabic",serif;margin:.2em 0}
+aside bdi[lang=ar]{font-family:Hafs,"Geeza Pro",serif;font-size:25px}
+details{margin:5px 0}
+details[open]{padding-bottom:10px}
+.full{white-space:pre-wrap;overflow-wrap:anywhere}
+.next{width:100%;margin:12px 0}
+footer{padding:22px 0 58px;border-top:1px solid var(--line);margin-top:22px}
+@media(hover:hover){button:not(:disabled):hover{background:#e2f1eb}.arabic button[aria-pressed=true]:hover{background:#ffe8a4}}
+@media(max-width:540px){header,main,footer,nav>div{width:calc(100% - 24px)}header{padding-top:14px}h1{font-size:30px}nav button,select{font-size:15px;padding:10px}nav>div{gap:4px}.group{padding:9px 14px}article{padding:12px 14px}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}[lang=ar]{font-size:30px}.english{font-size:17px}}
+@media(max-width:365px){nav button{font-size:13px;padding:11px 6px}}
+</style>
+<header>
+<div class="label">Hifdh &nbsp; / &nbsp; Study draft</div>
+<h1 id="name">Chapter review</h1>
+<p class="secondary">Select an Arabic word to see it in the English translation. Study groups do not mark recitation stops.</p>
+</header>
+<nav aria-label="Ayah"><div>
+<button id="prev">‹ Previous</button>
+<select id="picker" aria-label="Choose ayah"></select>
+<button id="next">Next ›</button>
+</div></nav>
+<main id="content">Loading chapter…</main>
+<footer>
+<div id="credit"></div>
+<p>Arabic from the reader’s Hafs text. The word links and phrase divisions are draft alignments, pending qualified review. Some Arabic words share an English expression or have no separate English equivalent.</p>
+<details><summary>About the sources</summary>
+<p>Hilali and Khan translated complete ayahs. The highlights are editorial aids. Open the full translation for the original wording and footnotes. Linked Arabic commentary is from al-Saʿdī via King Saud University.</p>
+<p>Groups adapted from the <a href="https://data.mendeley.com/datasets/v7hyhk7krd/1">Quran Semantic Units Dataset v1</a> by Abdelraouf Abdelmonem Hawash, Tamer Medhat, Mahmoud Shams and Nora Mahmoud under <a href="https://creativecommons.org/licenses/by-nc/3.0/">CC BY-NC 3.0</a>. Selected ranges mapped to reader words and subdivided for study.</p>
+</details>
+</footer>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+function node(tag,cls,text){
+  const e=document.createElement(tag);
+  if(cls)e.className=cls;
+  if(text)e.textContent=text;
+  return e;
+}
+function arabic(tag,cls,text){
+  const e=node(tag,cls,text); e.lang="ar";e.dir="rtl";return e;
+}
+function link(url,text){
+  const e=node('a','',text);e.href=url;
+  if(!url.startsWith('#')){e.target='_blank';e.rel='noopener noreferrer'}
+  return e;
+}
+let data,refs;
+const route=ref=>'#'+ref.replace(':','-');
+const source=n=>'https://quranenc.com/en/browse/english_hilali_khan/'+data.chapter+'#ayah-'+n;
+const tafsir=n=>'https://quran.ksu.edu.sa/tafseer/saadi/sura'+data.chapter+'-aya'+n+'.html';
+
+function phrase(entry,c,n,english){
+  const article=node('article'),line=arabic('div','arabic'),meaning=node('div','english');
+  const toggle=node('button','toggle','Word meanings · '+c.start+'–'+c.end);
+  const panel=node('div'),tiles=node('div','tiles'),hint=node('p','hint');
+  panel.id='words-'+c.start;
+  toggle.setAttribute('aria-controls',panel.id);
+  tiles.dir='rtl';
+  const spans=new Map(),spaces=new Map(),buttons=[];
+  let current=0;
+  function pick(index){
+    current=index;
+    const selected=entry.links[index-1];
+    const [left,right]=selected?.expression||[];
+    const active=i=>!!selected?.tokens.includes(i);
+    for(const [i,span] of spans){
+      span.classList.toggle('related',i>=left && i<=right);
+      span.classList.toggle('on',active(i));
+      const space=spaces.get(i);
+      space?.classList.toggle('related',i>=left && i<right);
+      space?.classList.toggle('on',active(i)&&active(i+1));
+    }
+    for(const [i,b] of buttons)b.setAttribute('aria-pressed',String(i===index));
+    hint.textContent=selected?.indirect?'The English conveys this word through the surrounding phrase.':
+      selected?.context?'These English words translate more than one Arabic word together.':'';
+    hint.hidden=!hint.textContent;
+  }
+  function expand(state){
+    toggle.setAttribute('aria-expanded',String(state));panel.hidden=!state;
+    if(!state)pick(0);
+  }
+  toggle.onclick=()=>expand(panel.hidden);
+  expand(false);
+  if(entry.prefix && c.start===1)line.append(entry.prefix);
+  for(let i=c.enStart;i<=c.enEnd;i++){
+    const el=node('span','',english[i-1][0]);
+    spans.set(i,el);meaning.append(el);
+    if(i<c.enEnd){
+      const space=node('span','space',entry.translation.slice(english[i-1].index+english[i-1][0].length,english[i].index));
+      spaces.set(i,space);meaning.append(space);
+    }
+  }
+  for(let i=c.start;i<=c.end;i++){
+    const word=entry.words[i-1], pos=entry.links[i-1];
+    const b=node('button','',word),tile=node('button','tile');
+    const parts=pos.tokens.map((t,j)=>(j&&t!==pos.tokens[j-1]+1?'… ':'')+english[t-1][0]);
+    const contextual=pos.indirect||parts.length>7;
+    const label=contextual?'Show in context':parts.join(' ');
+    tile.append(arabic('bdi','',word),node('span',contextual?'shared':'',label));
+    tile.lastChild.dir='ltr';
+    if(pos.context&&!contextual)tile.append(node('span','shared','Shared phrase'));
+    for(const el of [b,tile]){
+      el.setAttribute('aria-pressed','false');
+      el.onclick=()=>{expand(true);pick(current===i?0:i)};
+      buttons.push([i,el]);
+    }
+    if(i!==c.start)line.append(' ');
+    line.append(b);tiles.append(tile);
+  }
+  article.append(line,meaning,toggle,panel);
+  panel.append(tiles,hint);
+  for(const note of entry.context||[]){
+    const [a,b]=note.range;
+    if(a<c.start||b>c.end)continue;
+    const aside=node('aside','secondary');
+    const quote=arabic('p','');
+    quote.append(arabic('bdi','',entry.words.slice(a-1,b).join(' ')),' — «'+note.quote+'»');
+    aside.append(link(tafsir(n),'Al-Saʿdī · '+data.chapter+':'+n+' ↗'),quote);
+    panel.append(aside);
+  }
+  return article;
+}
+
+function display(){
+  const key=location.hash.slice(1).replace('-',':');
+  const ref=refs.includes(key)?key:refs[0];
+  const n=refs.indexOf(ref)+1,entry=data.ayahs[ref],main=$('content');
+  const english=Array.from(entry.translation.matchAll(/\S+/gu));
+  document.title=data.name+' '+ref+' · Hifdh';
+  $('picker').value=ref;
+  $('prev').disabled=n===1;$('next').disabled=n===refs.length;
+  $('prev').onclick=()=>location.hash=route(refs[n-2]);
+  $('next').onclick=()=>location.hash=route(refs[n]);
+  main.replaceChildren();
+  let section,group=0;
+  for(const c of entry.chunks){
+    const k=data.meaningUnits.findIndex(([a])=>a===ref+':'+c.start);
+    if(!section||k>=0){
+      section=node('section');
+      const bar=node('div','group');
+      bar.append(node('span','','Group '+(++group)+' · '+ref));
+      if(k<0)bar.append(link(route(refs[n-2]),'Continued from '+refs[n-2]+' ↑'));
+      const u=data.meaningUnits[k];
+      if(u&&!u[1].startsWith(ref+':'))bar.append(link(route(refs[n]),'Continues in '+refs[n]+' →'));
+      section.append(bar);main.append(section);
+    }
+    section.append(phrase(entry,c,n,english));
+  }
+  const full=node('details');
+  full.append(node('summary','','Full translation'+(entry.footnotes?' and footnotes':'')),
+              node('p','full',entry.translation));
+  if(entry.footnotes)full.append(node('p','full secondary',entry.footnotes));
+  main.append(full);
+  const row=node('div','row secondary');
+  row.append(link(source(n),'Hilali & Khan ↗'),link(tafsir(n),'Al-Saʿdī in Arabic ↗'));
+  main.append(row);
+  if(n<refs.length){
+    const next=node('button','next','Next ayah · '+refs[n]+' →');
+    next.onclick=$('next').onclick;main.append(next);
+  }
+  window.scrollTo(0,0);
+}
+fetch('chapter.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{
+  data=d;refs=Object.keys(data.ayahs);
+  $('name').textContent=data.name;
+  $('credit').append('English · ',link('https://quranenc.com/en/browse/english_hilali_khan/'+data.chapter,
+    'Hilali & Khan, QuranEnc.com · v'+data.version+' ↗'));
+  for(const ref of refs)$('picker').add(new Option('Ayah '+ref,ref));
+  $('picker').onchange=()=>location.hash=route($('picker').value);
+  window.addEventListener('hashchange',display);
+  display();
+}).catch(e=>{$('content').textContent='Could not load the chapter. Refresh the local review page.';console.error(e)});
+</script>
+</html>

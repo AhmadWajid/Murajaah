@@ -1,17 +1,19 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useId, useContext, useRef } from 'react';
+import { MemorizeContext } from './MemorizeContext';
+import AyahTranslation from './AyahTranslation';
+import MemorizeAyah from './MemorizeAyah';
 import { MistakeData } from '@/lib/storageService';
 import { TajweedAyahText } from './TajweedAyahText';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { TajweedBreakdownModal } from './TajweedBreakdownModal';
 import { TafsirContent } from './TafsirContent';
-import ReactMarkdown from 'react-markdown';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatAyahRange, formatAyahRangeArabic, getSurahName, getSurahNameArabic } from '@/lib/quran';
-import { qpcFontLoader } from '@/lib/qpcFontLoader';
+import { Layers, Volume2, Pause, Bookmark, TriangleAlert, BookOpen, CircleCheck, X, BookOpenCheck } from 'lucide-react';
 import { previewIntervals, getReviewSettings, isItemBeginner } from '@/lib/reviewAlgorithms';
 
 /** Strip tajweed <rule class="...">text</rule> tags from a string, keeping only the inner text. Handles nested tags. */
@@ -149,7 +151,7 @@ export default function AyahCard({
   hideWords = false,
   hideWordsDelay = 500,
   wordByWordData = [],
-  showWordByWordTooltip = true,
+  showWordByWordTooltip = false,
   padding = 0,
   borderless = false,
   layoutMode = 'single',
@@ -160,45 +162,23 @@ export default function AyahCard({
   // Local state for immediate visual feedback
   const [localMistakeState, setLocalMistakeState] = useState<Record<string, boolean>>({});
   const [isMistakeLoading, setIsMistakeLoading] = useState(false);
-  const [qpcFontReady, setQpcFontReady] = useState(false);
-  const [showOverflowMenu, setShowOverflowMenu] = useState(false);
-  const overflowRef = useRef<HTMLDivElement>(null);
 
-  // Load QPC font for Bismillah and Arabic surah name
-  useEffect(() => {
-    const page = ayah.page || 1;
-    let cancelled = false;
-    qpcFontLoader.loadPageFont(page).then(loaded => {
-      if (!cancelled) setQpcFontReady(loaded);
-    });
-    return () => { cancelled = true; };
-  }, [ayah.page]);
-
-
+  const tafsirId = useId();
+  const practiceId = useId();
+  const practiceButton = useRef<HTMLButtonElement>(null);
+  const practice = useContext(MemorizeContext);
   const [showReviewRatingDropdown, setShowReviewRatingDropdown] = useState(false);
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
   // Tajweed breakdown modal state
+  const [studyWord, setStudyWord] = useState<number>();
   const [showTajweedBreakdown, setShowTajweedBreakdown] = useState(false);
-  // Tafsir modal state
+  // Inline commentary
   const [showTafsir, setShowTafsir] = useState(false);
   const [tafsirData, setTafsirData] = useState<any>(null);
 
-  // Close overflow menu on outside click
-  useEffect(() => {
-    if (!showOverflowMenu) return;
-    const handler = (e: MouseEvent) => {
-      if (overflowRef.current && !overflowRef.current.contains(e.target as Node)) {
-        setShowOverflowMenu(false);
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [showOverflowMenu]);
   const [selectedAuthor, setSelectedAuthor] = useState<string | null>(null);
   const [loadingTafsir, setLoadingTafsir] = useState(false);
 
-  // (Modal close is handled by the overlay onClick + close button)
-  
   const handleMistakeToggle = async (e?: React.MouseEvent) => {
     e?.stopPropagation();
 
@@ -229,11 +209,6 @@ export default function AyahCard({
     } finally {
       setIsMistakeLoading(false);
     }
-  };
-
-  const handleTafsirClick = async () => {
-    setShowTafsir(true);
-    await fetchTafsir();
   };
 
   // Add null checks for ayah data
@@ -364,82 +339,33 @@ export default function AyahCard({
   // verse shows normally. If re-marked, it should hide again (clean state).
   const isRevealed = hasMistake && revealedMistakes.has(mistakeKey);
   const shouldShowHidden = isMistakeHidden && !isRevealed;
+  const practicing = practice?.active === mistakeKey;
+  const practiceTop = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    // Closing a different practice panel above this one changes the card's
+    // offset. Keep the button that was actually pressed under the pointer.
+    if (practicing && practiceTop.current !== null && practiceButton.current) {
+      const shift = practiceButton.current.getBoundingClientRect().top - practiceTop.current;
+      if (Math.abs(shift) > 1) window.scrollBy({top: shift, behavior: 'instant'});
+    }
+    practiceTop.current = null;
+  }, [practicing]);
+
+  const closePractice = () => {
+    practice?.setActive(null);
+    practiceButton.current?.focus({preventScroll: true});
+  };
 
   // Check if this is the first ayah of a surah (except Al-Fatiha and Al-Tawbah)
   const isFirstAyah = ayahNumber === 1 && surahNumber !== 1 && surahNumber !== 9;
   
-  // Check if the text contains Bismillah (more flexible pattern)
-  const bismillahPattern = /بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ/;
-  const hasBismillah = isFirstAyah && ayah.text && bismillahPattern.test(ayah.text);
-  
-  // Alternative check - look for common Bismillah variations
-  const hasBismillahAlt = isFirstAyah && ayah.text && (
-    ayah.text.includes('بِسْمِ') || 
-    ayah.text.includes('بسم الله') ||
-    ayah.text.includes('الرحمن الرحيم')
-  );
-  
-  const finalHasBismillah = hasBismillah || hasBismillahAlt;
-  
-  // More flexible Bismillah removal pattern - match any Bismillah variation
-  const flexibleBismillahPattern = /^.*?بِسْمِ.*?ٱللَّهِ.*?ٱلرَّحْمَٰنِ.*?ٱلرَّحِيمِ\s*/;
-  
-  // Alternative pattern that's more flexible with Unicode variations
-  const alternativeBismillahPattern = /^.*?بِسْمِ\s*ٱللَّهِ\s*ٱلرَّحْمَٰنِ\s*ٱلرَّحِيمِ\s*/;
-  
-  // Most flexible pattern that handles all Unicode variations
-  const unicodeBismillahPattern = /^.*?بِسْمِ\s*[ٱا]للَّهِ\s*[ٱا]لرَّحْمَٰنِ\s*[ٱا]لرَّحِيمِ\s*/;
-  
-  // Function to remove Bismillah with multiple approaches
-  const removeBismillah = (text: string): string => {
-    // Try regex patterns first
-    let cleaned = text.replace(unicodeBismillahPattern, '').trim();
-    if (cleaned !== text) return cleaned;
-    
-    cleaned = text.replace(alternativeBismillahPattern, '').trim();
-    if (cleaned !== text) return cleaned;
-    
-    cleaned = text.replace(flexibleBismillahPattern, '').trim();
-    if (cleaned !== text) return cleaned;
-    
-    // If regex doesn't work, try string manipulation
-    const bismillahVariations = [
-      'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
-      'بِسْمِ اَللَّهِ اَلرَّحْمَٰنِ اَلرَّحِيمِ',
-      'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
-      'بِسِمِ اللهِ الرَّحْمَٰنِ الرَّحِيمِ'
-    ];
-    
-    for (const variation of bismillahVariations) {
-      if (text.startsWith(variation)) {
-        return text.substring(variation.length).trim();
-      }
-    }
-    
-    // Last resort: try to find where the actual ayah content starts
-    // Look for common patterns that indicate the start of the actual ayah
-    const ayahStartPatterns = [
-      /لِإِيلَٰفِ/, // For Al-Quraish
-      /إِنَّآ/, // For Al-Kawthar
-      /قُلْ/, // For Al-Kafirun
-      /أَلْهَٰكُمُ/, // For At-Takathur
-    ];
-    
-    for (const pattern of ayahStartPatterns) {
-      const match = text.match(pattern);
-      if (match && match.index !== undefined) {
-        return text.substring(match.index).trim();
-      }
-    }
-    
-    return text;
-  };
-  
-  // Remove all console.log and debug statements from this file.
-  
-
-  
-
+  // The reader edition keeps the opening basmala separate from numbered verses.
+  const finalHasBismillah = isFirstAyah;
+  const translation = showTranslation && !shouldShowHidden
+    ? stripRuleTags(ayah.translation || 'Translation unavailable') : '';
+  const readerTranslation = finalHasBismillah
+    ? translation.replace(/In the name of Allah, the Most Gracious, the Most Merciful/gi, '').trim()
+    : translation;
 
   // Fetch tafsir for this ayah
   const fetchTafsir = async () => {
@@ -460,283 +386,80 @@ export default function AyahCard({
   const isMobile = useIsMobile();
 
   const actionButtons = (
-    <>
-      {/* Primary: Play Audio */}
-      <button
-        className="flex items-center justify-center rounded-full w-8 h-8 sm:w-9 sm:h-9 text-accent bg-accent/8 hover:bg-accent/15 dark:bg-accent/10 dark:hover:bg-accent/20 border border-accent/10 transition-all duration-200 hover:scale-108 active:scale-95"
-        onClick={(e) => {
-          e.stopPropagation();
-          onPlayAudio(surahNumber, ayahNumber);
-        }}
-        title="Play Audio"
-      >
-        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
-        </svg>
+    <div className="ayah-actions-toolbar flex items-center gap-0.5 text-muted-foreground" role="group" aria-label={`Actions for ${mistakeKey}`}
+      onKeyDown={e => {
+        if (practicing && e.key === 'Escape') { e.stopPropagation(); closePractice(); }
+      }}
+      onClick={e => e.stopPropagation()}>
+      {practice && <button ref={practiceButton} type="button" className="reader-tool study-action practice-action"
+        aria-expanded={practicing} aria-controls={practicing ? practiceId : undefined}
+        aria-label={`Memorize ${mistakeKey}`} onClick={event => {
+          if (practicing) { closePractice(); return; }
+          setShowTafsir(false);
+          practiceTop.current = event.currentTarget.getBoundingClientRect().top;
+          practice.setActive(mistakeKey);
+        }}>
+        <BookOpenCheck size={17}/><span>Memorize</span>
+      </button>}
+      <button className="reader-tool study-action text-primary" aria-label={`Tajweed details for ${mistakeKey}`}
+        onClick={() => setShowTajweedBreakdown(true)}>
+        <Layers size={17}/><span>Tajweed</span>
       </button>
-
-      {/* Primary: Bookmark */}
+      <button className="reader-tool study-action" aria-expanded={showTafsir} aria-controls={tafsirId}
+        aria-label={`Tafsir for ${mistakeKey}`} onClick={() => {
+          if (practicing) practice?.setActive(null);
+          if (!showTafsir && !tafsirData && !loadingTafsir) void fetchTafsir();
+          setShowTafsir(!showTafsir);
+        }}>
+        <BookOpen size={17}/><span>Tafsir</span>
+      </button>
+      <button className="reader-tool aria-pressed:text-primary aria-pressed:bg-secondary" aria-pressed={isCurrentlyPlaying}
+        aria-label={`${isCurrentlyPlaying ? 'Pause' : 'Play'} audio for ${mistakeKey}`}
+        onClick={() => onPlayAudio(surahNumber, ayahNumber)}>
+        {isCurrentlyPlaying ? <Pause size={17} fill="currentColor"/> : <Volume2 size={18}/>}
+      </button>
       {onToggleAyahBookmark && (
-        <button
-          className={`flex items-center justify-center rounded-full w-8 h-8 sm:w-9 sm:h-9 border transition-all duration-200 hover:scale-105 active:scale-95 ${
-            isAyahBookmarked
-              ? 'text-accent bg-accent/10 hover:bg-accent/15 dark:bg-accent/15 dark:hover:bg-accent/20 border-accent/20'
-              : 'text-muted-foreground bg-black/[0.03] hover:bg-black/[0.06] dark:bg-white/[0.05] dark:hover:bg-white/[0.08] border-black/[0.06] dark:border-white/[0.06]'
-          }`}
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleAyahBookmark();
-          }}
-          title={isAyahBookmarked ? 'Remove bookmark' : 'Bookmark this ayah'}
-          aria-label={isAyahBookmarked ? 'Remove bookmark' : 'Bookmark this ayah'}
-        >
-          <svg className="w-4 h-4" fill={isAyahBookmarked ? 'currentColor' : 'none'} stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
-          </svg>
+        <button className="reader-tool aria-pressed:text-primary" aria-pressed={isAyahBookmarked}
+          aria-label={isAyahBookmarked ? 'Remove bookmark' : 'Bookmark this ayah'} onClick={onToggleAyahBookmark}>
+          <Bookmark size={17} fill={isAyahBookmarked ? 'currentColor' : 'none'}/>
         </button>
       )}
-
-      {/* Primary: Finish Review (only when relevant) */}
+      {onToggleMistake && (
+        <button className="reader-tool aria-pressed:bg-warning/10 aria-pressed:text-warning" aria-pressed={!!hasMistake}
+          aria-label={hasMistake ? 'Remove mistake' : 'Mark as mistake'}
+          onClick={handleMistakeToggle} disabled={isMistakeLoading}>
+          <TriangleAlert size={17}/><span>{hasMistake ? 'Marked' : 'Mistake'}</span>
+        </button>
+      )}
       {isLastAyahOfCompleteReview() && (
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            setShowReviewRatingDropdown(true);
-          }}
-          className="flex items-center justify-center rounded-full w-8 h-8 sm:w-9 sm:h-9 text-accent bg-accent/8 hover:bg-accent/15 dark:bg-accent/10 dark:hover:bg-accent/20 border border-accent/10 transition-all duration-200 hover:scale-105 active:scale-95"
-          title="Finish Review"
-        >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
+        <button className="reader-tool text-primary" aria-label="Finish review" onClick={() => setShowReviewRatingDropdown(true)}>
+          <CircleCheck size={18}/><span>Finish</span>
         </button>
       )}
-
-      {/* Overflow menu for secondary actions */}
-      <div className="relative" ref={overflowRef}>
-        <button
-          className={`flex items-center justify-center rounded-full w-8 h-8 sm:w-9 sm:h-9 border transition-all duration-200 hover:scale-105 active:scale-95 ${
-            showOverflowMenu || hasMistake
-              ? 'text-foreground bg-black/[0.06] dark:bg-white/[0.08] border-black/[0.08] dark:border-white/[0.08]'
-              : 'text-muted-foreground bg-black/[0.03] hover:bg-black/[0.06] dark:bg-white/[0.05] dark:hover:bg-white/[0.08] border-black/[0.06] dark:border-white/[0.06]'
-          }`}
-          onClick={(e) => {
-            e.stopPropagation();
-            setShowOverflowMenu(prev => !prev);
-          }}
-          title="More actions"
-          aria-label="More actions"
-        >
-          <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-            <circle cx="5" cy="12" r="1.5" />
-            <circle cx="12" cy="12" r="1.5" />
-            <circle cx="19" cy="12" r="1.5" />
-          </svg>
-        </button>
-
-        {showOverflowMenu && (
-          <div
-            className="absolute right-0 top-full mt-1 z-30 min-w-[180px] rounded-[var(--radius-lg)] border border-border bg-card shadow-xl py-1 animate-fade-in-up"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {onToggleMistake && (
-              <button
-                className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-secondary transition-colors text-left ${
-                  hasMistake ? 'text-red-600 dark:text-red-400' : 'text-foreground'
-                }`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleMistakeToggle();
-                  setShowOverflowMenu(false);
-                }}
-                disabled={isMistakeLoading}
-              >
-                {isMistakeLoading ? (
-                  <svg className="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                  </svg>
-                ) : (
-                  <svg className="w-4 h-4 flex-shrink-0" fill={hasMistake ? 'currentColor' : 'none'} stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
-                  </svg>
-                )}
-                <span>{hasMistake ? 'Remove mistake' : 'Mark as mistake'}</span>
-              </button>
-            )}
-
-            <button
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-teal-600 dark:text-teal-400 hover:bg-secondary transition-colors text-left"
-              onClick={(e) => {
-                e.stopPropagation();
-                setShowTajweedBreakdown(true);
-                setShowOverflowMenu(false);
-              }}
-            >
-              <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h10M4 18h13" />
-                <circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none" />
-                <circle cx="21" cy="18" r="1.5" fill="currentColor" stroke="none" />
-              </svg>
-              <span>Tajweed rules</span>
-            </button>
-
-            <button
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-secondary transition-colors text-left"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleTafsirClick();
-                setShowOverflowMenu(false);
-              }}
-            >
-              <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 19.5A2.5 2.5 0 016.5 17H20"></path>
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4.5A2.5 2.5 0 016.5 7H20v13H6.5A2.5 2.5 0 014 17.5v-13z"></path>
-              </svg>
-              <span>View Tafsir</span>
-            </button>
-          </div>
-        )}
-      </div>
-    </>
+    </div>
   );
 
   const arabicTextContainer = (
-    <div className="text-right mb-4 sm:mb-6 px-1 sm:px-0 overflow-visible">
-      {shouldShowHidden ? (() => {
-        const arabicText = ayah.text;
-        if (!arabicText) {
-          return (
-            <div className="flex flex-col items-center justify-center gap-3 py-8">
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-[var(--radius-sm)] bg-warning/8 border border-warning/15 text-warning text-xs font-semibold font-sans">
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
-                </svg>
-                Marked as mistake
-              </div>
-              <button
-                onClick={(e) => { e.stopPropagation(); onRevealMistake?.(surahNumber, ayahNumber); }}
-                className="text-xs font-semibold text-accent hover:text-accent transition-colors font-sans"
-              >
-                Reveal verse →
-              </button>
-            </div>
-          );
-        }
-        // Render the verse with hideWords + red dashed boxes to match the
-        // hide-words visual but with warning/error semantic color.
-        let textToRender = arabicText;
-        if (isFirstAyah && surahNumber !== 1 && surahNumber !== 9) {
-          if (surahNumber === 36) {
-            const yaseenIndex = arabicText.indexOf('يسٓ');
-            if (yaseenIndex !== -1) textToRender = arabicText.substring(yaseenIndex);
-          } else {
-            textToRender = removeBismillah(arabicText) || arabicText;
-          }
-        }
-        return (
-          <div className="relative">
-            <TajweedAyahText
-              ayahText={textToRender}
-              surahNumber={surahNumber}
-              ayahNumber={ayahNumber}
-              fontSize={fontSize}
-              arabicFontSize={arabicFontSize}
-              translationFontSize={translationFontSize}
-              fontTargetArabic={fontTargetArabic}
-              pageNumber={ayah.page}
-              hideWords={true}
-              hideWordsDelay={hideWordsDelay}
-              wordByWordData={wordByWordData}
-              showWordByWordTooltip={showWordByWordTooltip}
-              disableTajweedColors={false}
-              hideBoxColor="rgba(239, 68, 68, 0.5)"
-            />
-            <div className="flex items-center justify-center gap-2 mt-3">
-              <span className="flex items-center gap-1.5 text-[10px] font-semibold text-warning font-sans uppercase tracking-wider">
-                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
-                </svg>
-                Mistake — test your memory
-              </span>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onRevealMistake?.(surahNumber, ayahNumber);
-                }}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--radius-xs)] bg-accent/10 hover:bg-accent/15 border border-accent/20 text-accent text-[11px] font-semibold transition-colors font-sans"
-              >
-                Reveal
-              </button>
-            </div>
-          </div>
-        );
-      })() : (() => {
-        const arabicText = ayah.text;
-        if (!arabicText) {
-          return (
-            <div>
-              <div className="text-sm text-gray-400 dark:text-gray-500 italic mb-2 font-sans">
-                Loading verse…
-              </div>
-              <div className="text-2xl text-gray-900 dark:text-white font-arabic" style={{ fontFamily: "'UthmanicHafs_V22', 'Amiri', serif", direction: 'rtl' }}>
-                بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ (Test Arabic)
-              </div>
-            </div>
-          );
-        }
-        
-        if (isFirstAyah && surahNumber !== 1 && surahNumber !== 9) {
-          let restOfAyah = '';
-          if (surahNumber === 36) {
-            const yaseenIndex = arabicText.indexOf('يسٓ');
-            if (yaseenIndex !== -1) {
-              restOfAyah = arabicText.substring(yaseenIndex);
-            }
-          } else {
-            restOfAyah = removeBismillah(arabicText);
-          }
-          
-          if (restOfAyah) {
-            return (
-              <TajweedAyahText
-                ayahText={restOfAyah}
-                surahNumber={surahNumber}
-                ayahNumber={ayahNumber}
-                fontSize={fontSize}
-                arabicFontSize={arabicFontSize}
-                translationFontSize={translationFontSize}
-                fontTargetArabic={fontTargetArabic}
-                pageNumber={ayah.page}
-                hideWords={hideWords}
-                hideWordsDelay={hideWordsDelay}
-                wordByWordData={wordByWordData}
-                showWordByWordTooltip={showWordByWordTooltip}
-                disableTajweedColors={false}
-              />
-            );
-          } else {
-            return '';
-          }
-        }
-        
-        return (
-          <TajweedAyahText
-            ayahText={arabicText}
-            surahNumber={surahNumber}
-            ayahNumber={ayahNumber}
-            fontSize={fontSize}
-            arabicFontSize={arabicFontSize}
-            translationFontSize={translationFontSize}
-            fontTargetArabic={fontTargetArabic}
-            pageNumber={ayah.page}
-            hideWords={hideWords}
-            hideWordsDelay={hideWordsDelay}
-            wordByWordData={wordByWordData}
-            showWordByWordTooltip={showWordByWordTooltip}
-            disableTajweedColors={false}
-          />
-        );
-      })()}
+    <div className="text-right">
+      <TajweedAyahText
+        ayahText={ayah.text}
+        words={ayah.words}
+        onStudyWord={index => { setStudyWord(index); setShowTajweedBreakdown(true); }}
+        hideBoxColor={shouldShowHidden ? 'var(--warning)' : undefined}
+        surahNumber={surahNumber}
+        ayahNumber={ayahNumber}
+        fontSize={fontSize}
+        arabicFontSize={arabicFontSize}
+        translationFontSize={translationFontSize}
+        fontTargetArabic={fontTargetArabic}
+        pageNumber={ayah.page}
+        hideWords={shouldShowHidden || hideWords}
+        hideWordsDelay={hideWordsDelay}
+      />
+      {shouldShowHidden && <button className="mt-3 text-warning text-sm" onClick={e => {
+        e.stopPropagation();
+        onRevealMistake?.(surahNumber, ayahNumber);
+      }}>Marked mistake · Reveal verse</button>}
     </div>
   );
 
@@ -822,7 +545,7 @@ export default function AyahCard({
                 className="text-2xl sm:text-3xl text-accent-foreground mb-1"
                 dir="rtl"
                 style={{
-                  fontFamily: qpcFontReady ? qpcFontLoader.getFontFamily(ayah.page || 1) : "'UthmanicHafs_V22', 'Amiri', serif",
+                  fontFamily: "'UthmanicHafs_V22', 'Amiri', serif",
                   fontSize: `${arabicFontSize * 1.15}px`,
                   lineHeight: '1.8',
                 }}
@@ -846,7 +569,7 @@ export default function AyahCard({
                 <div
                   className="leading-relaxed text-accent-foreground font-arabic text-center py-2"
                   style={{
-                    fontFamily: qpcFontReady ? qpcFontLoader.getFontFamily(ayah.page || 1) : "'UthmanicHafs_V22', 'Amiri', serif",
+                    fontFamily: "'UthmanicHafs_V22', 'Amiri', serif",
                     direction: 'rtl',
                     fontSize: `${arabicFontSize * 1.3}px`,
                     lineHeight: '2',
@@ -863,7 +586,7 @@ export default function AyahCard({
 
       {/* Elegant Surah Header (Borderless mode) — inspired by traditional mushaf chapter banners */}
       {isFirstAyahOfSurah && borderless && (
-        <div className="my-6 select-none animate-fade-in-up relative z-10">
+        <div className="chapter-heading select-none relative">
           {/* Surah name row — English name | divider | Arabic name */}
           <div className="flex items-center justify-center gap-4 sm:gap-6">
             {/* English name */}
@@ -880,7 +603,7 @@ export default function AyahCard({
                 className="text-xl sm:text-2xl text-accent-foreground"
                 dir="rtl"
                 style={{
-                  fontFamily: qpcFontReady ? qpcFontLoader.getFontFamily(ayah.page || 1) : "'UthmanicHafs_V22', 'Amiri', serif",
+                  fontFamily: "'UthmanicHafs_V22', 'Amiri', serif",
                   fontSize: `${arabicFontSize * 1.1}px`,
                   lineHeight: '1.6',
                 }}
@@ -910,7 +633,7 @@ export default function AyahCard({
               <div
                 className="inline-block leading-relaxed text-accent-foreground font-arabic text-center"
                 style={{
-                  fontFamily: qpcFontReady ? qpcFontLoader.getFontFamily(ayah.page || 1) : "'UthmanicHafs_V22', 'Amiri', serif",
+                  fontFamily: "'UthmanicHafs_V22', 'Amiri', serif",
                   direction: 'rtl',
                   fontSize: `${arabicFontSize * 1.2}px`,
                   lineHeight: '1.8',
@@ -932,14 +655,14 @@ export default function AyahCard({
           isMobile ? 'cursor-default' : 'cursor-pointer'
         } ${
           borderless
-            ? 'border-0 bg-transparent shadow-none p-4 sm:p-5 lg:px-6 lg:py-8 border-b border-dashed border-border overflow-hidden'
+            ? 'border border-border bg-card p-4 sm:px-7 sm:py-6 shadow-[0_2px_4px_rgb(24_50_39/0.025)]'
             : 'ayah-card-surface p-4 sm:p-5 lg:p-7'
         } ${
           isMemorization ? `border-l-4 ${highlightClass}` : ''
         } ${
           isSelected
             ? (borderless
-                ? 'bg-accent/[0.04] dark:bg-accent/[0.04]'
+                ? 'ring-2 ring-primary ring-offset-2 ring-offset-background'
                 : 'ayah-card-selected')
             : ''
         } ${
@@ -954,7 +677,7 @@ export default function AyahCard({
             : ''
         }`}
         style={borderless ? {} : { paddingLeft: `${padding}px`, paddingRight: `${padding}px`, paddingTop: '1.5rem', paddingBottom: '1.5rem' }}
-        onClick={!isMobile ? () => onAyahClick(ayahNumber) : undefined}
+        onClick={e => { if (!isMobile && !window.getSelection()?.toString() && !(e.target as Element).closest('button, a, [role=button], [role=dialog], input, select, textarea')) onAyahClick(ayahNumber) }}
       >
         {borderless && (
           <>
@@ -964,9 +687,11 @@ export default function AyahCard({
 
         <div className="relative z-10 w-full">
           {/* Header row: badge and actions */}
-          <div className="flex items-center justify-between mb-4 sm:mb-5">
+          <div className="ayah-controls flex flex-wrap items-center justify-between gap-y-1 mb-3">
             <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-              <div className="flex items-center space-x-2">
+              <button type="button" className="flex items-center space-x-2 rounded-md hover:bg-secondary"
+                aria-label={`Select ayah ${surahNumber}:${ayahNumber} for review`} aria-pressed={isSelected}
+                onClick={e => {e.stopPropagation(); onAyahClick(ayahNumber)}}>
                 {borderless ? (
                   <VerseStarMedallion num={ayahNumber} className="w-8 h-8 text-accent/85 flex-shrink-0" />
                 ) : (
@@ -985,7 +710,7 @@ export default function AyahCard({
                 <span className="text-xs sm:text-sm font-semibold text-accent font-sans">
                   {surahNumber}:{ayahNumber}
                 </span>
-              </div>
+              </button>
               {isInHighlightedRange && (() => {
                 // Find the review item this ayah belongs to
                 const reviewItem = memorizationItems.find(item =>
@@ -1031,37 +756,41 @@ export default function AyahCard({
               )}
             </div>
             
-            {/* Actions toolbar — hover-hide only on desktop mice; always visible on touch (iPad) */}
-            <div className={`flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0 ${borderless ? 'ayah-actions-toolbar transition-all duration-300' : ''}`}>
-              {actionButtons}
-            </div>
+            {actionButtons}
           </div>
 
           {/* Arabic Script */}
-          {arabicTextContainer}
+          {practicing && practice && !shouldShowHidden ?
+            <MemorizeAyah key={mistakeKey} id={practiceId} surah={surahNumber} ayah={ayahNumber}
+              text={ayah.text} words={ayah.words} translation={readerTranslation}
+              initiallyHidden={hideWords} arabicSize={arabicFontSize} englishSize={translationFontSize}
+              close={closePractice} navigate={practice.navigate} />
+            : arabicTextContainer}
 
           {/* English Translation */}
-          {showTranslation && !shouldShowHidden && (
-            <div className="text-gray-600 dark:text-gray-400 leading-relaxed pt-5 mt-5 text-left border-t border-black/[0.04] dark:border-white/[0.04]">
-              <div 
-                className="translation-text text-gray-700 dark:text-gray-300"
-                style={{ 
-                  '--custom-font-size': `${translationFontSize}px`,
-                  fontSize: `${translationFontSize}px !important`,
-                  lineHeight: '1.75',
-                  fontWeight: 'normal'
-                } as React.CSSProperties}
-              >
-                {(() => {
-                  if (isFirstAyah && finalHasBismillah) {
-                    const translationText = stripRuleTags(ayah.translation || ayah.text || '');
-                    const restOfTranslation = translationText.replace(/In the name of Allah, the Most Gracious, the Most Merciful/gi, '').trim();
-                    return restOfTranslation || '';
-                  }
-                  return stripRuleTags(ayah.translation || ayah.text || '');
-                })()}
+          {readerTranslation && !practicing &&
+            <AyahTranslation size={translationFontSize}>{readerTranslation}</AyahTranslation>}
+          {showTafsir && !practicing && (
+            <section id={tafsirId} aria-label={`Tafsir for ${mistakeKey}`} className="mt-4 pt-4 border-t text-left cursor-auto"
+              onClick={e => e.stopPropagation()}>
+              <div className="flex gap-2 items-center mb-3">
+                <h3 className="font-semibold text-sm">Tafsir</h3>
+                {tafsirData?.tafsirs?.length > 0 && (
+                  <select aria-label="Commentary source" value={selectedAuthor || ''}
+                    className="max-w-full min-w-0 bg-card border rounded-lg p-2 text-sm"
+                    onChange={e => setSelectedAuthor(e.target.value)}>
+                    {tafsirData.tafsirs.map((t: {author:string}) => <option key={t.author}>{t.author}</option>)}
+                  </select>
+                )}
+                <button className="reader-tool ml-auto" aria-label="Close tafsir" onClick={() => setShowTafsir(false)}><X size={17}/></button>
               </div>
-            </div>
+              {loadingTafsir ? <p role="status" className="text-sm">Loading commentary…</p>
+                : tafsirData?.tafsirs?.length ? (
+                  <div className="max-h-[48dvh] overflow-y-auto overscroll-contain pr-2 leading-relaxed" tabIndex={0}>
+                    <TafsirContent content={tafsirData.tafsirs.find((t: {author:string}) => t.author === selectedAuthor)?.content || ''}/>
+                  </div>
+                ) : <p className="text-sm">Commentary unavailable. <button className="text-primary font-medium" onClick={fetchTafsir}>Try again</button></p>}
+            </section>
           )}
         </div>
       </div>
@@ -1202,81 +931,14 @@ export default function AyahCard({
         <TajweedBreakdownModal
           surah={surahNumber}
           ayah={ayahNumber}
-          onClose={() => setShowTajweedBreakdown(false)}
+          initialWord={studyWord}
+          meanings={showWordByWordTooltip ? Object.fromEntries(wordByWordData
+            .filter(w => w.surah === surahNumber && w.ayah === ayahNumber)
+            .map(w => [w.position, w.translation])) : undefined}
+          onClose={() => {setShowTajweedBreakdown(false); setStudyWord(undefined)}}
         />
       )}
 
-      {/* Tafsir Modal */}
-      {showTafsir && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm px-2 py-4">
-          <div className="bg-[#FAF8F5] dark:bg-[#12161A] rounded-2xl shadow-2xl relative flex flex-col w-full max-w-4xl h-[85vh] border border-border overflow-hidden animate-fade-in-up">
-            {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4.5 border-b border-border/20 flex-shrink-0 bg-white/50 dark:bg-[#181D23]/50 backdrop-blur-md">
-              <div>
-                <span className="text-xs font-semibold text-accent/80 tracking-wider uppercase font-sans">Quran Commentary</span>
-                <h2 className="text-xl font-bold text-gray-900 dark:text-white font-serif-header mt-0.5">
-                  Tafsir for Verse {tafsirData?.surahName || surahName} ({surahNumber}:{tafsirData?.ayahNo || ayahNumber})
-                </h2>
-              </div>
-              <button 
-                className="w-9 h-9 flex items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-all duration-200" 
-                onClick={() => setShowTafsir(false)}
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-
-            {/* Content */}
-            <div className="flex-1 overflow-hidden p-6">
-              {loadingTafsir ? (
-                <div className="flex items-center justify-center h-full">
-                  <div className="text-center">
-                    <div className="animate-spin rounded-full h-8 w-8 border-4 border-accent/20 border-t-accent mx-auto mb-3"></div>
-                    <p className="text-sm font-medium text-accent font-sans">Retrieving tafsir commentary...</p>
-                  </div>
-                </div>
-              ) : tafsirData && tafsirData.tafsirs && tafsirData.tafsirs.length > 0 ? (
-                <div className="h-full flex flex-col">
-                  {/* Author Selector */}
-                  <div className="mb-4 flex-shrink-0">
-                    <label className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase font-sans tracking-wide block mb-1.5">Commentary Source</label>
-                    <select
-                      className="w-full border border-border rounded-[var(--radius)] p-3 bg-input text-foreground focus:ring-2 focus:ring-ring/30 focus:border-transparent text-sm font-sans transition-all"
-                      value={selectedAuthor || ''}
-                      onChange={e => setSelectedAuthor(e.target.value)}
-                    >
-                      {tafsirData.tafsirs.map((t: any) => (
-                        <option key={t.author} value={t.author}>{t.author}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Tafsir Content */}
-                  <div className="flex-1 overflow-y-auto pr-1">
-                    <div className="prose prose-amber dark:prose-invert max-w-none text-gray-800 dark:text-gray-200 leading-relaxed font-sans text-[15px] sm:text-[16px] pb-6">
-                      <TafsirContent 
-                        content={tafsirData.tafsirs.find((t: any) => t.author === selectedAuthor)?.content || ''} 
-                      />
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex items-center justify-center h-full">
-                  <div className="text-center text-gray-600 dark:text-gray-400 font-sans">
-                    <svg className="w-12 h-12 mx-auto mb-3 text-gray-300 dark:text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
-                    <p className="font-medium text-sm">No Commentary Found</p>
-                    <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">There is no translation or tafsir entry loaded for this specific verse.</p>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
-} 
+}

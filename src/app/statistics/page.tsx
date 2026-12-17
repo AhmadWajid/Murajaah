@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo, useCallback, useTransition } from 'react';
-import Link from 'next/link';
+import AppHeader from '@/components/AppHeader';
 import { getAllMemorizationItems, getDailyReviewData } from '@/lib/storageService';
 import { DailyReviewData } from '@/lib/storageService';
 import { MemorizationItem, getDueItems, getUpcomingReviews, resetDailyCompletions } from '@/lib/spacedRepetition';
@@ -101,26 +101,7 @@ export default function StatisticsPage() {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background">
-        <header className="border-b bg-card">
-          <div className="container mx-auto px-4 py-6">
-            <div className="flex justify-between items-center">
-              <div className="flex items-center space-x-4">
-                <Button variant="ghost" size="sm" asChild>
-                  <Link href="/">
-                    <ArrowLeft className="h-4 w-4 mr-2" />
-                    Dashboard
-                  </Link>
-                </Button>
-                <div>
-                  <h1 className="text-3xl font-bold">Statistics</h1>
-                  <p className="text-muted-foreground">
-                    Track your Quran memorization progress and insights
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </header>
+        <AppHeader pageType="statistics" onRefresh={handleRefresh} />
         <main className="container mx-auto px-4 py-6">
           <div className="flex items-center justify-center min-h-[400px]">
             <div className="text-center">
@@ -136,41 +117,10 @@ export default function StatisticsPage() {
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
-      <header className="border-b bg-card">
-        <div className="container mx-auto px-4 py-6">
-          <div className="flex justify-between items-center">
-            <div className="flex items-center space-x-4">
-              <Button variant="ghost" size="sm" asChild>
-                <Link href="/">
-                  <ArrowLeft className="h-4 w-4 mr-2" />
-                  Dashboard
-                </Link>
-              </Button>
-              <div>
-                <h1 className="text-3xl font-bold">Statistics</h1>
-                <p className="text-muted-foreground">
-                  Track your Quran memorization progress and insights
-                </p>
-              </div>
-            </div>
-            <Button variant="outline" size="sm" onClick={handleRefresh} disabled={isRefreshing}>
-              {isRefreshing ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Refreshing...
-                </>
-              ) : (
-                <>
-                  <BarChart3 className="h-4 w-4 mr-2" />
-                  Refresh
-                </>
-              )}
-            </Button>
-          </div>
-        </div>
-      </header>
+      <AppHeader pageType="statistics" onRefresh={handleRefresh} />
 
-      <main className="container mx-auto px-4 py-6">
+      <main className="max-w-6xl mx-auto px-4 py-8">
+        <h1 className="text-3xl font-semibold tracking-tight mb-6">Your progress {isRefreshing && '· Updating…'}</h1>
         {/* Overview Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
           <Card>

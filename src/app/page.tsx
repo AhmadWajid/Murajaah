@@ -9,7 +9,8 @@ import { generateMemorizationId, getTodayISODate } from '@/lib/utils';
 import { MemorizationItem, updateInterval, updateIntervalWithSettings, resetDailyCompletions, getDueItems, getUpcomingReviews, createMemorizationItem } from '@/lib/spacedRepetition';
 import { ReviewSettings, getReviewSettings, saveReviewSettings, previewIntervals, ALGORITHM_INFO, AlgorithmType, DEFAULT_SETTINGS, REVIEW_SETTINGS_EVENT } from '@/lib/reviewAlgorithms';
 import { formatAyahRange, formatAyahRangeArabic, getSurahName, getSurahNameArabic } from '@/lib/quran';
-import { getSurahList, SurahListItem } from '@/lib/quranService';
+import { pageReferences, pageForAyah, surahList } from '@/lib/readerIndex';
+import { loadLastPage } from '@/lib/storageService';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -589,7 +590,17 @@ export default function Dashboard() {
   const [dueItems, setDueItems] = useState<MemorizationItem[]>([]);
   const [upcomingItems, setUpcomingItems] = useState<MemorizationItem[]>([]);
   const [mistakes, setMistakes] = useState<MistakeData[]>([]);
-  const [surahList, setSurahList] = useState<SurahListItem[]>([]);
+  const [section, setSection] = useState('Today');
+  const [last, setLast] = useState({ page: 1, surah: 1, ayah: 1 });
+  useEffect(() => {
+    loadLastPage().then(page => {
+      const first = pageReferences(page)[0];
+      if (!first) return;
+      const [s,a] = (localStorage.getItem('reader-position') || '').split(':').map(Number);
+      setLast(pageForAyah(s,a) === page ? {page,surah:s,ayah:a} :
+        {page, surah:first.surah.number, ayah:first.numberInSurah});
+    }).catch(() => {});
+  }, []);
   
   // UI states
   const [expandedSurahs, setExpandedSurahs] = useState<Set<number>>(new Set());
@@ -665,7 +676,7 @@ export default function Dashboard() {
   // Load data on mount
   useEffect(() => {
     loadAllData();
-    loadSurahList();
+
   }, [loadAllData]);
 
   useEffect(() => {
@@ -686,15 +697,6 @@ export default function Dashboard() {
     }, 300000);
     return () => clearInterval(interval);
   }, [loadAllData]);
-
-  const loadSurahList = async () => {
-    try {
-      const surahs = await getSurahList();
-      setSurahList(surahs);
-    } catch {
-      // Error loading surah list - silently handled
-    }
-  };
 
   const getPriorityText = useCallback((item: MemorizationItem) => {
     const today = getTodayISODate();
@@ -867,6 +869,7 @@ export default function Dashboard() {
       await loadAllData(false);
     } catch (e) {
       console.error('Failed to add from home:', e);
+      throw e;
     }
   }, [loadAllData]);
 
@@ -997,7 +1000,7 @@ export default function Dashboard() {
     <div className="min-h-screen bg-background">
       <AppHeader pageType="home" onRefresh={refreshData} />
 
-      <main className="mx-auto max-w-2xl px-4 py-6 sm:py-10">
+      <main className="mx-auto max-w-4xl px-4 py-6 sm:py-10">
         {isRefreshing && (
           <div className="fixed top-20 right-4 z-50 bg-card border border-border rounded-[var(--radius)] shadow-lg px-3 py-2 flex items-center gap-2">
             <Loader2 className="h-4 w-4 animate-spin text-accent" />
@@ -1005,83 +1008,69 @@ export default function Dashboard() {
           </div>
         )}
 
-        {/* ─── Greeting ─── */}
-        <div className="mb-8 flex items-start justify-between gap-4">
-          <div>
-            <p className="font-arabic text-xl text-accent mb-1" dir="rtl">السلام عليكم</p>
-            <h1 className="text-2xl font-bold font-serif-header text-foreground tracking-tight">
-              {dueItems.length > 0
-                ? `${dueItems.length} ${dueItems.length === 1 ? 'review' : 'reviews'} due`
-                : mistakes.length > 0
-                  ? 'No reviews due — check your mistakes'
-                  : 'All caught up'}
-            </h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              {dueItems.length > 0
-                ? 'Tap Review to open the passage and test your memory.'
-                : mistakes.length > 0
-                  ? 'You have marked mistakes to go over.'
-                  : 'Add a new passage to start tracking your memorization.'}
-            </p>
-          </div>
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <button
-              onClick={() => setShowAddModal(true)}
-              className="w-9 h-9 rounded-[var(--radius-sm)] border border-accent/30 bg-accent/10 flex items-center justify-center hover:bg-accent/20 transition-colors"
-              aria-label="Add review"
-              title="Add a new passage"
-              type="button"
-            >
-              <BookPlus className="w-4 h-4 text-accent" />
+        <div className="flex items-center justify-between mb-5">
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">My reviews</h1>
+          <div className="flex items-center gap-2">
+            <button className="reader-tool" onClick={() => setShowSettings(true)} aria-label="Review settings" title="Review settings">
+              <Settings size={18}/><span className="hidden sm:inline">Settings</span>
             </button>
-            <button
-              onClick={() => setShowSettings(true)}
-              className="w-9 h-9 rounded-[var(--radius-sm)] border border-border bg-card flex items-center justify-center hover:bg-muted transition-colors"
-              aria-label="Review settings"
-              title="Review method & beginner mode"
-              type="button"
-            >
-              <Settings className="w-4 h-4 text-muted-foreground" />
-            </button>
+            <Button onClick={() => setShowAddModal(true)}><BookPlus/>Add review</Button>
           </div>
         </div>
+        <Link href={`/quran?ayah=${last.surah}:${last.ayah}`}
+          className="relative overflow-hidden flex items-center justify-between bg-[#104e42] text-white rounded-2xl px-6 py-7 sm:px-9 sm:py-8 group">
+          <svg aria-hidden="true" className="absolute right-0 top-0 h-full w-1/2 opacity-30" width="100%" height="100%">
+            <defs><pattern id="tile" width="82" height="82" patternUnits="userSpaceOnUse">
+              <path d="M41 0 70 12 82 41 70 70 41 82 12 70 0 41 12 12Z M41 0 41 17 58 0 82 24 65 41 82 58 58 82 41 65 24 82 0 58 17 41 0 24 24 0 41 17 58 24 65 41 58 58 41 65 24 58 17 41 24 24 41 17 M12 12 70 12 70 70 12 70Z M0 41 41 0 82 41 41 82Z" fill="none" stroke="#b5d8bf" strokeWidth=".8"/>
+            </pattern></defs>
+            <rect width="100%" height="100%" fill="url(#tile)" style={{maskImage:'linear-gradient(to right, transparent, black)'}}/>
+          </svg>
+          <div className="relative">
+            <span className="flex items-center gap-2 text-sm font-medium text-emerald-100"><BookOpen size={17}/>Continue reading</span>
+            <p className="mt-3 text-3xl sm:text-4xl font-serif">{getSurahName(last.surah)}</p>
+            <p className="mt-2 text-sm text-emerald-50">Ayah {last.surah}:{last.ayah} · Page {last.page}</p>
+          </div>
+          <div className="relative flex items-center gap-5">
+            <span className="hidden sm:inline font-arabic text-4xl" lang="ar" dir="rtl">{getSurahNameArabic(last.surah)}</span>
+            <span className="size-10 bg-white text-[#104e42] rounded-full grid place-items-center group-hover:translate-x-1 transition-transform"><ChevronRight size={20}/></span>
+          </div>
+        </Link>
+        <div className="grid grid-cols-4 sm:flex sm:gap-7 border-b my-6">
+          {['Today','Passages','Mistakes','Bookmarks'].map((label,i) =>
+            <button key={label} aria-pressed={section === label} onClick={() => setSection(label)}
+              className="border-b-2 border-transparent aria-pressed:border-primary aria-pressed:text-primary text-xs sm:text-sm font-semibold text-muted-foreground py-3">
+              {label}<span className="hidden sm:inline ml-2 text-xs font-medium">{[dueItems.length, items.length, mistakes.length, bookmarks.length][i]}</span>
+            </button>
+          )}
+        </div>
 
-        {/* ─── Bookmarks ─── */}
-        {bookmarks.length > 0 && (
+        {/* ─── Due Now (primary section) ─── */}
+        {section === 'Today' && dueItems.length > 0 && (
           <section className="mb-8">
-            <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-2">
-              <Bookmark className="w-3.5 h-3.5 text-accent" />
-              Bookmarks ({bookmarks.length})
-            </h2>
-            <div className="flex flex-wrap gap-2">
-              {[...bookmarks]
-                .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
-                .map((bm) => (
-                  <div key={bm.id} className="inline-flex items-center rounded-[var(--radius-sm)] border border-border bg-card overflow-hidden">
-                    <Link
-                      href={bm.type === 'ayah' && bm.surah && bm.ayah ? `/quran?ayah=${bm.surah}:${bm.ayah}` : `/quran?page=${bm.page || 1}`}
-                      className="inline-flex items-center gap-2 px-3 py-2 text-xs hover:bg-muted transition-colors"
-                    >
-                      <Bookmark className="w-3 h-3 text-accent" aria-hidden="true" />
-                      <span className="font-medium">{bm.surahName || `Page ${bm.page}`}</span>
-                      <span className="text-muted-foreground">{bm.type === 'page' ? `Page ${bm.page}` : `${bm.surah}:${bm.ayah}`}</span>
-                    </Link>
-                    <button
-                      onClick={() => removeBookmark(bm.id).then(() => setBookmarks(prev => prev.filter(b => b.id !== bm.id)))}
-                      className="self-stretch px-2 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                      aria-label={`Remove bookmark ${bm.surahName || ''} ${bm.type === 'page' ? `page ${bm.page}` : `${bm.surah}:${bm.ayah}`}`}
-                      type="button"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </div>
-                ))}
+            <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Due Now</h2>
+            <div className="space-y-2.5">
+              {dueItems.map((item) => {
+                const isDone = item.completedToday === todayISO;
+                const isOverdue = item.nextReview < todayISO;
+                return (
+                  <ReviewRow
+                    key={item.id}
+                    item={item}
+                    isDone={isDone}
+                    isOverdue={isOverdue}
+                    onReview={() => router.push(`/quran?review=${encodeURIComponent(item.id)}`)}
+                    onQuickRate={() => setReviewingItem(item)}
+                    onEdit={() => handleEdit(item)}
+                    onDelete={() => setShowDeleteConfirm(item.id)}
+                  />
+                );
+              })}
             </div>
           </section>
         )}
 
         {/* ─── Mistakes ─── */}
-        {mistakes.length > 0 && (
+        {section === 'Mistakes' && mistakes.length > 0 && (
           <section className="mb-8">
             <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">
               Mistakes ({mistakes.length})
@@ -1201,39 +1190,14 @@ export default function Dashboard() {
           </section>
         )}
 
-        {/* ─── Due Now (primary section) ─── */}
-        {dueItems.length > 0 && (
-          <section className="mb-8">
-            <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Due Now</h2>
-            <div className="space-y-2.5">
-              {dueItems.map((item) => {
-                const isDone = item.completedToday === todayISO;
-                const isOverdue = item.nextReview < todayISO;
-                return (
-                  <ReviewRow
-                    key={item.id}
-                    item={item}
-                    isDone={isDone}
-                    isOverdue={isOverdue}
-                    onReview={() => router.push(`/quran?review=${encodeURIComponent(item.id)}`)}
-                    onQuickRate={() => setReviewingItem(item)}
-                    onEdit={() => handleEdit(item)}
-                    onDelete={() => setShowDeleteConfirm(item.id)}
-                  />
-                );
-              })}
-            </div>
-          </section>
-        )}
-
-        {/* ─── Upcoming and completed passages ─── */}
-        {items.some(item => !dueItems.some(due => due.id === item.id)) && (
+        {/* ─── All Passages (sorted by next review date) ─── */}
+        {section === 'Passages' && items.length > 0 && (
           <section className="mb-8">
             <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">
-              Upcoming & completed
+              All Passages ({items.length})
             </h2>
             <div className="space-y-2">
-              {items.filter(item => !dueItems.some(due => due.id === item.id))
+              {[...items]
                 .sort((a, b) => a.nextReview.localeCompare(b.nextReview))
                 .map((item) => {
                   const isDone = item.completedToday === todayISO;
@@ -1255,28 +1219,76 @@ export default function Dashboard() {
           </section>
         )}
 
-        {/* ─── Empty State ─── */}
-        {items.length === 0 && mistakes.length === 0 && (
-          <div className="text-center py-20">
-            <div className="mx-auto w-20 h-20 rounded-[var(--radius-2xl)] bg-accent/10 flex items-center justify-center mb-5">
-              <BookOpen className="w-10 h-10 text-accent" />
+        {/* ─── Bookmarks ─── */}
+        {section === 'Bookmarks' && bookmarks.length > 0 && (
+          <section className="mb-8">
+            <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-2">
+              <Bookmark className="w-3.5 h-3.5 text-accent" />
+              Bookmarks ({bookmarks.length})
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {[...bookmarks]
+                .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
+                .map((bm) => (
+                  <div
+                    key={bm.id}
+                    className="group relative flex items-center gap-3 rounded-[var(--radius-lg)] border border-border bg-card p-3 hover:border-accent/30 hover:bg-accent/[0.03] transition-all cursor-pointer"
+                    onClick={() => {
+                      if (bm.type === 'ayah' && bm.surah && bm.ayah) {
+                        router.push(`/quran?ayah=${bm.surah}:${bm.ayah}`);
+                      } else {
+                        router.push(`/quran?page=${bm.page || 1}`);
+                      }
+                    }}
+                  >
+                    <div className="w-9 h-9 rounded-[var(--radius-sm)] bg-accent/10 flex items-center justify-center flex-shrink-0">
+                      <Bookmark className="w-4 h-4 text-accent fill-accent" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-foreground truncate">
+                        {bm.surahName || `Page ${bm.page}`}
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {bm.type === 'page' ? `Page ${bm.page}` : `${bm.surah}:${bm.ayah}`}
+                      </p>
+                    </div>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removeBookmark(bm.id).then(() => {
+                          setBookmarks(prev => prev.filter(b => b.id !== bm.id));
+                        });
+                      }}
+                      className="size-7 flex items-center justify-center rounded-[var(--radius-sm)] text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all flex-shrink-0"
+                      title="Remove bookmark"
+                      aria-label="Remove bookmark"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
             </div>
-            <h2 className="text-xl font-bold font-serif-header text-foreground mb-2">Begin Your Journey</h2>
-            <p className="text-muted-foreground mb-6 max-w-md mx-auto text-sm leading-relaxed">
-              Add Quran passages you've memorized and the app will schedule smart reviews using spaced repetition to help you retain them long-term.
+          </section>
+        )}
+
+        {((section === 'Today' && !dueItems.length) || (section === 'Passages' && !items.length) ||
+          (section === 'Mistakes' && !mistakes.length) || (section === 'Bookmarks' && !bookmarks.length)) && (
+          <div className="rounded-2xl border border-border bg-card px-6 py-10 text-center">
+            {section === 'Bookmarks' ? <Bookmark className="mx-auto text-primary mb-3"/> : <CheckCircle className="mx-auto text-primary mb-3"/>}
+            <h2 className="text-xl font-semibold tracking-tight">
+              {section === 'Bookmarks' ? 'No bookmarks yet' : section === 'Mistakes' ? 'No mistakes marked' :
+                items.length ? 'All caught up' : 'Choose your first passage'}
+            </h2>
+            <p className="text-muted-foreground text-sm mt-2 mb-5">
+              {section === 'Bookmarks' ? 'Use the bookmark beside any ayah or page to save it here.' :
+               section === 'Mistakes' ? 'Open the menu beside an ayah to mark it for extra practice.' :
+               items.length ? 'Your next review is scheduled for '+parseLocalDate(sortedItems[0].nextReview).toLocaleDateString(undefined,{month:'long',day:'numeric'})+'.' :
+               'Pick the ayahs you’re memorizing. Your daily reviews will appear here.'}
             </p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-              <Button size="lg" onClick={() => setShowAddModal(true)}>
-                <BookPlus className="w-4 h-4" />
-                Add Your First Review
-              </Button>
-              <Button asChild variant="outline" size="lg">
-                <Link href="/quran">
-                  <BookOpen className="w-4 h-4" />
-                  Explore the Quran
-                </Link>
-              </Button>
-            </div>
+            {section === 'Bookmarks' || section === 'Mistakes'
+              ? <Button asChild variant="outline"><Link href="/quran">Open Quran</Link></Button>
+              : items.length ? <Button variant="outline" onClick={() => setSection('Passages')}>View passages</Button>
+              : <Button variant="outline" onClick={() => setShowAddModal(true)}>Choose passage</Button>}
           </div>
         )}
 

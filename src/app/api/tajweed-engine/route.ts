@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAyahTajweed, getTopics, getCategoriesForTopic, getHukumsForCategory, describeSpan } from '@/lib/tajweed/tajweedEngineService'
+import { getAyahBreakdown, getAyahTajweed, getTopics, getCategoriesForTopic, getHukumsForCategory, describeSpan } from '@/lib/tajweed/tajweedEngineService'
+import { pageReferences, pageCount } from '@/lib/readerIndex'
 import { getAyahText } from '@/lib/tajweed/edition'
 
 export async function GET(request: NextRequest) {
@@ -8,10 +9,22 @@ export async function GET(request: NextRequest) {
 
   try {
     switch (action) {
+      case 'page': {
+        const page = Number(searchParams.get('page'))
+        if (!Number.isInteger(page) || page < 1 || page > pageCount) {
+          return NextResponse.json({ error: 'Invalid page' }, { status: 400 })
+        }
+        const ayahs = pageReferences(page).map(ref => {
+          const { text, words } = getAyahTajweed(ref.surah.number, ref.numberInSurah)
+          return { ...ref, text, words, sajdah: ref.sajda }
+        })
+        return NextResponse.json({ number: page, ayahs })
+      }
+      case 'breakdown':
       case 'ayah': {
         const surah = parseInt(searchParams.get('surah') || '1')
         const ayah = parseInt(searchParams.get('ayah') || '1')
-        const data = getAyahTajweed(surah, ayah)
+        const data = action === 'breakdown' ? getAyahBreakdown(surah, ayah) : getAyahTajweed(surah, ayah)
         return NextResponse.json(data)
       }
 
@@ -48,7 +61,7 @@ export async function GET(request: NextRequest) {
 
       default:
         return NextResponse.json(
-          { error: 'Unknown action. Use: ayah, text, topics, categories, hukums, describe' },
+          { error: 'Unknown action. Use: page, ayah, breakdown, text, topics, categories, hukums, describe' },
           { status: 400 },
         )
     }

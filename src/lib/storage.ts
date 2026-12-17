@@ -565,8 +565,8 @@ export const loadFontSettings = () => {
   try {
     if (typeof window === 'undefined') {
       return {
-        arabicFontSize: 24,
-        translationFontSize: 20,
+        arabicFontSize: 32,
+        translationFontSize: 17,
         fontTargetArabic: true,
         fontSize: 24,
         padding: 16,
@@ -579,8 +579,8 @@ export const loadFontSettings = () => {
     const stored = localStorage.getItem('quran-font-settings');
     if (!stored) {
       return {
-        arabicFontSize: 24,
-        translationFontSize: 20,
+        arabicFontSize: 32,
+        translationFontSize: 17,
         fontTargetArabic: true,
         fontSize: 24,
         padding: 16,
@@ -598,8 +598,8 @@ export const loadFontSettings = () => {
   } catch (error) {
     console.error('Failed to load font settings:', error);
     return {
-      arabicFontSize: 24,
-      translationFontSize: 20,
+      arabicFontSize: 32,
+      translationFontSize: 17,
       fontTargetArabic: true,
       fontSize: 24,
       padding: 16,

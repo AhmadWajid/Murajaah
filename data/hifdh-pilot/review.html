@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Hifdh · Ten ayahs for review</title>
+<style>
+@font-face{font-family:Hafs;src:url("https://static-cdn.tarteel.ai/qul/fonts/UthmanicHafs_V22.woff2?v=3.3") format("woff2");font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;background:#f8f8f4;color:#193831;font:16px/1.55 system-ui,sans-serif}
+main{max-width:800px;margin:auto;padding:44px 24px}
+header{border-top:3px solid #156451;padding:24px 0 0}
+header small,.label{font-size:12px;text-transform:uppercase;letter-spacing:.11em;font-weight:650;color:#246957}
+h1,h2{font:normal 40px/1.2 Georgia,serif;margin:8px 0}
+h2{font-size:30px}
+p{margin:8px 0}
+header p,footer,.refs{color:#50645e}
+nav,.refs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+nav{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));margin-top:20px}nav a[href]{padding-inline:0;text-align:center}@media(min-width:541px) and (max-width:740px){nav{grid-template-columns:repeat(5,minmax(0,1fr))}}
+a,summary{color:#0c6351;text-underline-offset:3px;cursor:pointer}
+nav a{font-size:15px;font-weight:550;background:#fff;border:1px solid #d5e3de;padding:8px 13px;border-radius:8px;text-decoration:none}
+nav a:hover,summary:hover{color:#093c32;background:#edf5ef}
+section{margin:40px 0;padding:8px 0;scroll-margin-top:12px}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.head a{font-size:14px;white-space:nowrap}
+.cue{margin:8px 0 20px;font-size:16px;color:#475e55}
+.unit{margin:14px 0;background:#fff;border:1px solid #d8e4dc;border-radius:15px;overflow:hidden}
+.label{background:#e9f3ec;padding:9px 22px;letter-spacing:.06em}
+article{padding:18px 24px}
+article+article{border-top:1px solid #e4ebe7}
+[lang=ar]{font:normal 34px/2 Hafs,"Geeza Pro","Noto Naskh Arabic",serif;color:#112e26;word-break:keep-all}
+.meaning{font-size:18px;line-height:1.5}
+summary{padding:6px 0;font-size:14px;font-weight:600;width:fit-content}
+.vocab{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(120px,100%),1fr));gap:6px;margin:10px 0}
+.word{text-align:center;background:#f5f7f4;border-radius:8px;padding:8px}
+.word [lang=ar]{font-size:26px;display:block}
+.word span{font-size:14px;display:block;overflow-wrap:anywhere}
+.refs{margin:15px 0;font-size:14px;gap:6px 18px}
+aside{padding:14px 18px;color:#655021;background:#fff3d8;border-radius:8px;font-size:15px}
+footer{border-top:1px solid #cadbd3;padding:20px 0;font-size:14px}
+@media(max-width:540px){main{padding:20px 14px}h1{font-size:32px}h2{font-size:26px}article{padding:12px 15px}.label{padding:8px 15px}nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}nav a{text-align:center;padding:10px 0;font-size:14px}section{margin:22px 0}.meaning{font-size:17px}[lang=ar]{font-size:29px}.vocab{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media print{body{background:white}nav,.head a,summary{display:none}details::details-content{content-visibility:visible}article{break-inside:avoid}section{break-before:page}section:first-of-type{break-before:auto}}
+</style>
+<main>
+<header id="top">
+<small>Hifdh &nbsp; / &nbsp; Draft for review</small>
+<h1>Memorizing by meaning</h1>
+<p>Study each group together. Open “Word meanings” to explore a phrase.</p>
+<p><strong>Study groups only.</strong> The English and groupings await qualified review. Don’t use these divisions to choose where to pause or restart recitation.</p>
+<nav aria-label="Choose an ayah">{{nav}}</nav>
+</header>
+{{sections}}
+<footer>
+<strong>About this draft</strong>
+<p>The Arabic comes directly from the reader’s Uthmani Hafs edition. The English phrases and vocabulary are draft paraphrases. Each ayah links to the full Hilali and Khan translation, Quran.com word data and al-Saʿdī’s Arabic commentary for comparison.</p>
+<p>Grouping draws on the <a href="https://data.mendeley.com/datasets/v7hyhk7krd/1">Quran Semantic Units Dataset, version 1</a> by Abdelraouf Abdelmonem Hawash, Tamer Medhat, Mahmoud Shams and Nora Mahmoud, licensed under <a href="https://creativecommons.org/licenses/by-nc/3.0/">CC BY-NC 3.0</a>. Selected ranges were mapped to the reader’s words and divided into shorter study phrases. The authors have not reviewed this draft.</p>
+</footer>
+</main>
+</html>

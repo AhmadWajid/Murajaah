@@ -1,0 +1,1243 @@
+{
+  "chapter": 33,
+  "edition": "uthmani-hafs",
+  "translation": "english_hilali_khan",
+  "version": "1.1.3",
+  "ayahs": {
+    "33:1": {
+      "arabic": "fb6ba3057eda1200a9c9d45b527afdd32bbbeb3c421ca6d26ebdbdc0a0bcf3b9",
+      "english": "8927148f6e67e98db15c07dac5069470d028206b547b7f8766870f52aeeb3a5b",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [
+        1
+      ],
+      "spelling": {
+        "1": [
+          "يأيها",
+          "ياأيها"
+        ],
+        "7": [
+          "الكفرين",
+          "الكافرين"
+        ],
+        "8": [
+          "والمنفقين",
+          "والمنافقين"
+        ]
+      }
+    },
+    "33:2": {
+      "arabic": "97b70e0d0fe81e76872afcf086caf1699cf8ec0d1cebcbb7944c54c9fc20768d",
+      "english": "27a7f90501406e3b62758a552b3193b4b374c7b8fe6eb3be79549ecc113aa976",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {}
+    },
+    "33:3": {
+      "arabic": "d6cfbee773df075372bb05c4d588493db904be3e2f8bbd1f929e1465980a3076",
+      "english": "9d7e7f5c65f95198ff37b375d8428dcff41c1e27d60a02258fa57eaab449dd1a",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {}
+    },
+    "33:4": {
+      "arabic": "e57339d3ae108ea3785dc6bc5203fff27683df5c2b91a1dac99af007b038099f",
+      "english": "f9b6843a06bb22a825c5dfc9b4d47095dea8d93b91509b69fe1aed8e94b1d075",
+      "footnotes": "4e50c3416825b523687dfb43b197be6a6635dc05d7ab91e75a512f4031101395",
+      "joins": [],
+      "spelling": {
+        "11": [
+          "أزوجكم",
+          "أزواجكم"
+        ],
+        "12": [
+          "الي",
+          "اللائي"
+        ],
+        "13": [
+          "تظهرون",
+          "تظاهرون"
+        ],
+        "15": [
+          "أمهتكم",
+          "أمهاتكم"
+        ],
+        "22": [
+          "بأفوهكم",
+          "بأفواهكم"
+        ]
+      }
+    },
+    "33:5": {
+      "arabic": "fe86b41f500c715ffb4e66e14636ca5f4c163d03a0a8a200ffac4c1a90d8b278",
+      "english": "2ea9642b55dc6257b011f9b103ed6232aab4ba34110edf716cd4caa2160b6848",
+      "footnotes": "58349a217ab77f771d039b0bec38e38ecc59719ba5c37b2e409fdcb48a1d3bad",
+      "joins": [],
+      "spelling": {
+        "2": [
+          "لأبائهم",
+          "لآبائهم"
+        ],
+        "10": [
+          "ءاباءهم",
+          "آباءهم"
+        ],
+        "11": [
+          "فإخونكم",
+          "فإخوانكم"
+        ],
+        "14": [
+          "وموليكم",
+          "ومواليكم"
+        ]
+      }
+    },
+    "33:6": {
+      "arabic": "ef86ec8334f8f91a233c5ae5a5e469315036a21a890378ce537da5421c2633ba",
+      "english": "c34b29fbd8a14a2ab9e38baca651d046d6245c43da2c19968866a550a6dbb94e",
+      "footnotes": "ef5a00b6a19399f1f4ba330d08f106d1b9b35b872b84f3d44004d9871dd4f1f1",
+      "joins": [],
+      "spelling": {
+        "6": [
+          "وأزوجه",
+          "وأزواجه"
+        ],
+        "7": [
+          "أمهتهم",
+          "أمهاتهم"
+        ],
+        "8": [
+          "وأولوا",
+          "وأولو"
+        ],
+        "14": [
+          "كتب",
+          "كتاب"
+        ],
+        "18": [
+          "والمهجرين",
+          "والمهاجرين"
+        ],
+        "28": [
+          "الكتب",
+          "الكتاب"
+        ]
+      }
+    },
+    "33:7": {
+      "arabic": "d93752edb1f29bec1ac2572ea80131bfea76e9b8f7e742e4c96b157bd177951a",
+      "english": "5c964c40d59e8d5575f177416cedd6cd2b260003276adf1d5fba919f5fed3b78",
+      "footnotes": "16601a303f2d75954a8e467d5f3cbc3309e2ec9d4711b043037a87f89d47cb1c",
+      "joins": [],
+      "spelling": {
+        "4": [
+          "النبين",
+          "النبيين"
+        ],
+        "5": [
+          "ميثقهم",
+          "ميثاقهم"
+        ],
+        "9": [
+          "وإبرهيم",
+          "وإبراهيم"
+        ],
+        "16": [
+          "ميثقا",
+          "ميثاقا"
+        ]
+      }
+    },
+    "33:8": {
+      "arabic": "faed9b0a19384f26dc0ceb363b5ca5abfd3097f019853441e08d42829eede273",
+      "english": "37295ce0df3f29f01c81df2621a57ac5299270b551f2687d7bc393a7cda23339",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "1": [
+          "ليسل",
+          "ليسأل"
+        ],
+        "2": [
+          "الصدقين",
+          "الصادقين"
+        ],
+        "6": [
+          "للكفرين",
+          "للكافرين"
+        ]
+      }
+    },
+    "33:9": {
+      "arabic": "2c222772bb699599089ada2c3312cde5807a011430e7845365edb8f0f7734737",
+      "english": "c2bb8bf5c8e5fb30affc5c381c519ce4fb71ef951ce7380baeb5d3c918d170ce",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [
+        1
+      ],
+      "spelling": {
+        "1": [
+          "يأيها",
+          "ياأيها"
+        ],
+        "3": [
+          "ءامنوا",
+          "آمنوا"
+        ]
+      }
+    },
+    "33:10": {
+      "arabic": "77972f4d6a7b6527f117fc3deefb51c4c23d22acdb9d7ffa0a4b7d767ed0c2e8",
+      "english": "8c60f805861f93f5651f6e90fdad4aba4d1f68873e00f292db99eef737f4b18b",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "10": [
+          "الأبصر",
+          "الأبصار"
+        ]
+      }
+    },
+    "33:11": {
+      "arabic": "8f1bf55e4d5ef71e183fb61705d48d1f764abfc0ad13721272f0594e26117848",
+      "english": "e883f63b5914a47a19e445bf9a820a7375a536d4e8ca64e7d29a3b9092cf8c3e",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {}
+    },
+    "33:12": {
+      "arabic": "c9de067dfa81ec5528ed1aa6cff9e574cc1773dcbf9248e71ae9aaaa994e79c7",
+      "english": "40c39ecca84cae0bcd16641e29f38ac4ebbfe2ee94c5b4aa6e95a44e1460ad91",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "3": [
+          "المنفقون",
+          "المنافقون"
+        ]
+      }
+    },
+    "33:13": {
+      "arabic": "1467b8249fc59908d05f2cbe9f3b8c830b515a498bac78dd7e003ab5d21ef7eb",
+      "english": "f6f3dc476ad267bc196b56eb65814c03ae8e988e4235c34564806badb4e42864",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [
+        5
+      ],
+      "spelling": {
+        "5": [
+          "يأهل",
+          "ياأهل"
+        ],
+        "11": [
+          "ويستذن",
+          "ويستأذن"
+        ]
+      }
+    },
+    "33:14": {
+      "arabic": "8e5458331d920d50e71b00ffda97760920af0b26b28649a2503a4a4d37252a47",
+      "english": "a5cada05f4e3853bc1a52d630489c4cce5146e09ecb40f20a725756ef231cc9b",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "9": [
+          "لأتوها",
+          "لآتوها"
+        ]
+      }
+    },
+    "33:15": {
+      "arabic": "81476bcb5672d4b989653d971f9dd07ba48d88f37faa37f03287b6e332fe033a",
+      "english": "50ea13541a166e9c7ce1b2f6395a1839d2a10f070e2e54c36100ffcd1d76613c",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "3": [
+          "عهدوا",
+          "عاهدوا"
+        ],
+        "9": [
+          "الأدبر",
+          "الأدبار"
+        ],
+        "13": [
+          "مسولا",
+          "مسئولا"
+        ]
+      }
+    },
+    "33:16": {
+      "arabic": "6d0baedbc20bdc44113e9d910cdd320aa7f4f2f59fc63f1f551f0a6e43fdebf4",
+      "english": "8328ce6e62d9b8e2d5339db9f7a65ef72b0bfe2b82112790b6375da80081dbc6",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {}
+    },
+    "33:17": {
+      "arabic": "4264a37b425ab90d378e110ec6fbd9508cb93718e0e6f7ef9a526a4ba4cde810",
+      "english": "36cf0c1bf32e7c79cf917d3d3f791b7f3c14e366f97c7e0ff90044bf7312cd84",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {}
+    },
+    "33:18": {
+      "arabic": "d24d32ff6028d2b019ae558b5ca10478851c1da161c4db7e1d95674bf3e04740",
+      "english": "03b4c2700fa6e1a1853cfb915bee72be52d150d9d9cd5cb821fe15e3bf1d606d",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "7": [
+          "لإخونهم",
+          "لإخوانهم"
+        ]
+      }
+    },
+    "33:19": {
+      "arabic": "5ecf9a451dd3aeda97541b5a6444ccdf238dc0ee43a3df7753f5e487bd1c3d10",
+      "english": "b066d5316952dfc49b0b7e1add3c033764b696a9712517db43dd4724660b85ab",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "30": [
+          "أعملهم",
+          "أعمالهم"
+        ]
+      }
+    },
+    "33:20": {
+      "arabic": "bdfe34589e7ad0b0b49b1b8f8f46634bf8a18c738cbf1b5246b39284385c1d03",
+      "english": "dc9b689cdc0acff4abf24f85589c51a028dae24990f636b4344065cbaea529da",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "14": [
+          "يسلون",
+          "يسألون"
+        ],
+        "21": [
+          "قتلوا",
+          "قاتلوا"
+        ]
+      }
+    },
+    "33:21": {
+      "arabic": "e30607b5bedd0ff532adeee9ff3f5970f883c4032641262db73853953e8c8d4b",
+      "english": "e901eb057693ad99d625f1965d1b8fc93768c97466198fd4915a7d58df8d893e",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "11": [
+          "يرجوا",
+          "يرجو"
+        ],
+        "14": [
+          "الأخر",
+          "الآخر"
+        ]
+      }
+    },
+    "33:22": {
+      "arabic": "bcc0b21923e4c1fa380b7095304e39cd0aae65a2fc1753f7ff3f82283bdb1b69",
+      "english": "84ae66c7e95386d2f8bb8d35aba5fe279207888627792f097e4232270dc9fe50",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "2": [
+          "رءا",
+          "رأى"
+        ],
+        "17": [
+          "إيمنا",
+          "إيمانا"
+        ]
+      }
+    },
+    "33:23": {
+      "arabic": "6d8ccb5cf1100c74c8c5c5ea420997128408087088db6b79b32a8a2958468b56",
+      "english": "dc9eddd338d1d236276419ee636e3f0962482b09ced31a9cc4e019db7d6dfb22",
+      "footnotes": "a0d26603111b746016759303c8b98f9570ed61ee7952d6f58caaba4c6bd9a9f0",
+      "joins": [],
+      "spelling": {
+        "6": [
+          "عهدوا",
+          "عاهدوا"
+        ]
+      }
+    },
+    "33:24": {
+      "arabic": "1acaf640792dfb51ed97ae12f8e5bec63027e3a5ff5c9819c046f8688d90ea8f",
+      "english": "4784076dfb4019a71240bc1b5bf73640e7cac2d5a82b46bec4036b0118e9bf6f",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "3": [
+          "الصدقين",
+          "الصادقين"
+        ],
+        "6": [
+          "المنفقين",
+          "المنافقين"
+        ]
+      }
+    },
+    "33:25": {
+      "arabic": "7cf7894f58cb34f8aadfc08e6b2551af2467aef22a108e33708d0c70e9cd69b7",
+      "english": "91d7e7ce41d8691fbb6538243dabd3cb8a74df7f56dbdf35fb95952fa0f947ef",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {}
+    },
+    "33:26": {
+      "arabic": "b6f13632d491a38fe5ca7082013208f0f62f825a8bc9e49389c8aaacd4eb7445",
+      "english": "978b7d2e0a60c96c3926e0d191251c7396f935a51ab07faccef2e52bedab90da",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "3": [
+          "ظهروهم",
+          "ظاهروهم"
+        ],
+        "6": [
+          "الكتب",
+          "الكتاب"
+        ]
+      }
+    },
+    "33:27": {
+      "arabic": "87642705e4b91ddb215bd7c3ba8847099c70ca83675be26379ca143d3fd1fba4",
+      "english": "86aca7cdcffe97d671e4e1139486f6b6fc6959c269ba6f9cfda290af00622c6b",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "3": [
+          "وديرهم",
+          "وديارهم"
+        ],
+        "4": [
+          "وأمولهم",
+          "وأموالهم"
+        ],
+        "7": [
+          "تطوها",
+          "تطئوها"
+        ]
+      }
+    },
+    "33:28": {
+      "arabic": "1b9c4c33e0a6ac2862d01530545b946cfa37209f43cf8c6ce272567508e4645c",
+      "english": "8a8a9cf54aadc4401d55468ea1293cdfa6181dde339d1099c99e45231d155f3e",
+      "footnotes": "573268faade6d6a9f3f6a016c3b7ee7bf464500ec7862d8d4f479128952919c7",
+      "joins": [
+        1
+      ],
+      "spelling": {
+        "1": [
+          "يأيها",
+          "ياأيها"
+        ],
+        "4": [
+          "لأزوجك",
+          "لأزواجك"
+        ],
+        "8": [
+          "الحيوة",
+          "الحياة"
+        ]
+      }
+    },
+    "33:29": {
+      "arabic": "921ed19dbd8192075943f2fc163df7b9318185adc76dca66f08fa6583a104b42",
+      "english": "c26fcaf87084e082884c2e59dfd293497d68cd9deaf806109012967ad13d5734",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "7": [
+          "الأخرة",
+          "الآخرة"
+        ],
+        "11": [
+          "للمحسنت",
+          "للمحسنات"
+        ]
+      }
+    },
+    "33:30": {
+      "arabic": "8c71110ee3dfdaf971d546ea8d1739c6ff094630660261e60e3cf67d98939f07",
+      "english": "360d361f56fb01dcb5f3b5033307afa0389bfb89a5520f1b7b9513cd94f63807",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [
+        1
+      ],
+      "spelling": {
+        "1": [
+          "ينساء",
+          "يانساء"
+        ],
+        "6": [
+          "بفحشة",
+          "بفاحشة"
+        ],
+        "8": [
+          "يضعف",
+          "يضاعف"
+        ]
+      }
+    },
+    "33:31": {
+      "arabic": "280713bdb5bd0a6f70aec998121168d00116c8815533856f56f612de6348df4e",
+      "english": "a264497453ed38832d7300c67ba5cefa42b717637ce3b590b4e43af486a599b0",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "7": [
+          "صلحا",
+          "صالحا"
+        ]
+      }
+    },
+    "33:32": {
+      "arabic": "474a2e9be9f5a4ec3fe862936770175193f9ae0f430252b2db26d0fcd0e12dd6",
+      "english": "b1eb0b3a3e55b7d9675cf7a25121ecb4db7e24c8efa0a8a7f954f1663e715d1c",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [
+        1
+      ],
+      "spelling": {
+        "1": [
+          "ينساء",
+          "يانساء"
+        ]
+      }
+    },
+    "33:33": {
+      "arabic": "e6fa6f4e7676103530b7e8c1bad872f08915eda7520741a68e54953f054bd7b3",
+      "english": "2685491ddfc8a0f377fe2b822638c1576d55b494c3f16d7c0e12c46831b5ab4a",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "7": [
+          "الجهلية",
+          "الجاهلية"
+        ],
+        "10": [
+          "الصلوة",
+          "الصلاة"
+        ],
+        "11": [
+          "وءاتين",
+          "وآتين"
+        ],
+        "12": [
+          "الزكوة",
+          "الزكاة"
+        ]
+      }
+    },
+    "33:34": {
+      "arabic": "70208e70f36644257177a6850faf9a6128647f9a95d668e30762fa3b3ca5ce7f",
+      "english": "a0877698adf60640596f37a01389aea68ab934929594fd6b506b1d695622cb67",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "7": [
+          "ءايت",
+          "آيات"
+        ]
+      }
+    },
+    "33:35": {
+      "arabic": "eff61f78e335a437eb9868c995b46bdff533e073b0bdf1b2bf8d939a2039bc9a",
+      "english": "5c533573208e47a85af73871b8325a5c8b0c3b5ac589d303bb4a98599c2890cd",
+      "footnotes": "a2500035284c0657602a9a3120516c0c556ee5877638f09b5e207843c6daf789",
+      "joins": [],
+      "spelling": {
+        "3": [
+          "والمسلمت",
+          "والمسلمات"
+        ],
+        "5": [
+          "والمؤمنت",
+          "والمؤمنات"
+        ],
+        "6": [
+          "والقنتين",
+          "والقانتين"
+        ],
+        "7": [
+          "والقنتت",
+          "والقانتات"
+        ],
+        "8": [
+          "والصدقين",
+          "والصادقين"
+        ],
+        "9": [
+          "والصدقت",
+          "والصادقات"
+        ],
+        "10": [
+          "والصبرين",
+          "والصابرين"
+        ],
+        "11": [
+          "والصبرت",
+          "والصابرات"
+        ],
+        "12": [
+          "والخشعين",
+          "والخاشعين"
+        ],
+        "13": [
+          "والخشعت",
+          "والخاشعات"
+        ],
+        "15": [
+          "والمتصدقت",
+          "والمتصدقات"
+        ],
+        "16": [
+          "والصئمين",
+          "والصائمين"
+        ],
+        "17": [
+          "والصئمت",
+          "والصائمات"
+        ],
+        "18": [
+          "والحفظين",
+          "والحافظين"
+        ],
+        "20": [
+          "والحفظت",
+          "والحافظات"
+        ],
+        "21": [
+          "والذكرين",
+          "والذاكرين"
+        ],
+        "24": [
+          "والذكرت",
+          "والذاكرات"
+        ]
+      }
+    },
+    "33:36": {
+      "arabic": "0735f7033cc3b145774de8bbc0305bece85ce96385041debe7a1147395026fe7",
+      "english": "41350eba579c466f17056a5f4ec99d1134fbdfaed50005addb39723260f1fb7c",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "23": [
+          "ضللا",
+          "ضلالا"
+        ]
+      }
+    },
+    "33:37": {
+      "arabic": "56e0536efd952fb31cef975a592e4bc7c78555d10f4db16526dde2df92bdc81c",
+      "english": "a6a3745c4cb970d451667fcb214a9c91e469f2e17a314163fb9ff9e41caa6312",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "25": [
+          "تخشىه",
+          "تخشاه"
+        ],
+        "31": [
+          "زوجنكها",
+          "زوجناكها"
+        ],
+        "39": [
+          "أزوج",
+          "أزواج"
+        ]
+      }
+    },
+    "33:38": {
+      "arabic": "86395c6fa5d0fb1c9ebbd9fa2eb1834da5a8ec7c8cef0a8b37f3461b14819659",
+      "english": "be682bcfd1b1b58906ee73b4ecd3a2f701a221e021678f9711009f6780adb9cd",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {}
+    },
+    "33:39": {
+      "arabic": "1e51e281e4d516af82c4cf0d765092de6a36d43a0131eae8fdd5d8e0a746a59f",
+      "english": "abc21a3245495d0fee0fee606a6772a184ac5ae1e7c762554be1c5727ea79540",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "3": [
+          "رسلت",
+          "رسالات"
+        ]
+      }
+    },
+    "33:40": {
+      "arabic": "af82e9bc4dae3cc70213c29122b9f544c19436583c6ded4113a6a701d9618992",
+      "english": "51bdb3073d95d70bf84bb0aa9e177a48192121cc2bb2e47e9bc560f6c37653b7",
+      "footnotes": "3c06c729bd999e60e810aa77b9af187177bd97d93307bcd85b9b2f2ff0603650",
+      "joins": [],
+      "spelling": {
+        "12": [
+          "النبين",
+          "النبيين"
+        ]
+      }
+    },
+    "33:41": {
+      "arabic": "b58d7f0e49c622c75d968fadf2c075da724cc0d014fcc7811c9caa681b6d78d0",
+      "english": "da862a2c522d9e5fe9f584d21ae387d768102a4509bd022ce31b7ac094f4fd86",
+      "footnotes": "46eb0a053b1d0c003aee7edfdfdda46bfa9e6bb6eebb246515cdef4e84e42081",
+      "joins": [
+        1
+      ],
+      "spelling": {
+        "1": [
+          "يأيها",
+          "ياأيها"
+        ],
+        "3": [
+          "ءامنوا",
+          "آمنوا"
+        ]
+      }
+    },
+    "33:42": {
+      "arabic": "c7004878b8a808b4994a7dd1a533dd6b09a7060af903b44b15faf8028bb0226b",
+      "english": "350f9468a0e9c66569d05b1407b922880dc3583dc5548ea70b8c62ae816f89a9",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {}
+    },
+    "33:43": {
+      "arabic": "23dce018e2cdd0c964602140eb33b904dc006905ec39154c06ea0bb691ee3a61",
+      "english": "ec6a6e8001cc40e40aa0aa879d36e73e78d737ad08b5c18b836d11988389cecd",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "5": [
+          "وملئكته",
+          "وملائكته"
+        ],
+        "8": [
+          "الظلمت",
+          "الظلمات"
+        ]
+      }
+    },
+    "33:44": {
+      "arabic": "cd25349272f43ecc5e71c890e106bab8f3a85563c2bdd32c7b948577530ae040",
+      "english": "819c9b0389f476ef8d79ed459a8ff55efb5a5250d26f5a0a437b0b110e94a32d",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "4": [
+          "سلم",
+          "سلام"
+        ]
+      }
+    },
+    "33:45": {
+      "arabic": "254baf755b32643ac533400c9f128ff26d82fb978f4aebc8c6f70e82291767f8",
+      "english": "06c847e0f9f0b5122831a29826a8c9cdcca0f1370c34e2ac1605dd36a72b9df3",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [
+        1
+      ],
+      "spelling": {
+        "1": [
+          "يأيها",
+          "ياأيها"
+        ],
+        "4": [
+          "أرسلنك",
+          "أرسلناك"
+        ],
+        "5": [
+          "شهدا",
+          "شاهدا"
+        ]
+      }
+    },
+    "33:46": {
+      "arabic": "8c47ac57caf83dd3deb3f649b8c0c5c275936075ac7cd9277d39334c2032162b",
+      "english": "cf78143eaebc0cd4cb8f179713979d748c492e2c7cd6dba21edff05818e59a61",
+      "footnotes": "68a7059f1b3ef66322e7e8f13233870cd5b221460fda565286ec7780f692e53e",
+      "joins": [],
+      "spelling": {}
+    },
+    "33:47": {
+      "arabic": "d89aacc508d23dd9ed78141010d8ce6405bfd74fac75f7713589432b9d4bef8c",
+      "english": "96d4697ff6ec699543447fbe0c7053bd3d51cb65e24338c96ad67647156878b2",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {}
+    },
+    "33:48": {
+      "arabic": "50bc5401f06e307da7024c72d340a9d1d7d9bcada89b169bcd3471dcf682c629",
+      "english": "6fe40e7b58550ac089e53c9468a77e820cfc6ff36ef5cf24dbef384c1703f3e1",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "3": [
+          "الكفرين",
+          "الكافرين"
+        ],
+        "4": [
+          "والمنفقين",
+          "والمنافقين"
+        ],
+        "6": [
+          "أذىهم",
+          "أذاهم"
+        ]
+      }
+    },
+    "33:49": {
+      "arabic": "4c9cd526edbae3170aeb48421d00121f044db14cee0334093c0ec80ef72d2a2b",
+      "english": "0268c979e9d9b4f970c4d557cc5d981f4df4d86492fbbffaec95e522e6676506",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [
+        1
+      ],
+      "spelling": {
+        "1": [
+          "يأيها",
+          "ياأيها"
+        ],
+        "3": [
+          "ءامنوا",
+          "آمنوا"
+        ],
+        "6": [
+          "المؤمنت",
+          "المؤمنات"
+        ]
+      }
+    },
+    "33:50": {
+      "arabic": "f76dea0d18da1baed5707ce0894ff0429d6d5ca09458648c24a87c2ac10f4fa5",
+      "english": "c48882080d7ee386ad002a6855d9f5128fd35a85075a7e005fbdac42c65c0925",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [
+        1
+      ],
+      "spelling": {
+        "1": [
+          "يأيها",
+          "ياأيها"
+        ],
+        "6": [
+          "أزوجك",
+          "أزواجك"
+        ],
+        "7": [
+          "التي",
+          "اللاتي"
+        ],
+        "8": [
+          "ءاتيت",
+          "آتيت"
+        ],
+        "20": [
+          "عمتك",
+          "عماتك"
+        ],
+        "24": [
+          "خلتك",
+          "خالاتك"
+        ],
+        "25": [
+          "التي",
+          "اللاتي"
+        ],
+        "50": [
+          "أزوجهم",
+          "أزواجهم"
+        ],
+        "53": [
+          "أيمنهم",
+          "أيمانهم"
+        ]
+      }
+    },
+    "33:51": {
+      "arabic": "00e52755f138641a97ff0d28d9b4056877368602a0bfe31e2f159feed78fa755",
+      "english": "66e3540ef620aadd8b945b8fba2e6b962c1260f4df38f6d4bec7402fcf30a7aa",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "5": [
+          "وتوي",
+          "وتؤوي"
+        ],
+        "25": [
+          "ءاتيتهن",
+          "آتيتهن"
+        ]
+      }
+    },
+    "33:52": {
+      "arabic": "29ebc78852d45460b74b123bd7b7c751a68d8af2bb5d441772f265aa4893540a",
+      "english": "9446cf50358e51a9d278f77d1874818472801cd129f04f74778de6c1c3bd6bf1",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "12": [
+          "أزوج",
+          "أزواج"
+        ]
+      }
+    },
+    "33:53": {
+      "arabic": "dc5232136249d7380114ce83be5332e6b8dd0c3ff054eca8710ad155397e80be",
+      "english": "b181f946eb756b8d2a7084a904594356ce693f1d2a691eac9f21957cbcec8795",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [
+        1
+      ],
+      "spelling": {
+        "1": [
+          "يأيها",
+          "ياأيها"
+        ],
+        "3": [
+          "ءامنوا",
+          "آمنوا"
+        ],
+        "15": [
+          "نظرين",
+          "ناظرين"
+        ],
+        "16": [
+          "إنىه",
+          "إناه"
+        ],
+        "25": [
+          "مستنسين",
+          "مستأنسين"
+        ],
+        "32": [
+          "فيستحي",
+          "فيستحيي"
+        ],
+        "36": [
+          "يستحي",
+          "يستحيي"
+        ],
+        "41": [
+          "متعا",
+          "متاعا"
+        ],
+        "42": [
+          "فسلوهن",
+          "فاسألوهن"
+        ],
+        "60": [
+          "أزوجه",
+          "أزواجه"
+        ]
+      }
+    },
+    "33:54": {
+      "arabic": "c74a213e874f1d8dff540ad64125aa8d399dc4a8ad25f45db9fcf895b2a25b80",
+      "english": "a54c1d328ceca2c4665dce827f8199027b9cf058a1758ec4e9d78236334bd5be",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "3": [
+          "شيا",
+          "شيئا"
+        ]
+      }
+    },
+    "33:55": {
+      "arabic": "87b0a3c43f01df5f5025c50ca4d2a94a17d2a5a85e5dd7deb3aa86809040edf3",
+      "english": "effc1e1e0772c3f0478748c8110dd04743172fbb718754a328e7a7009fac9c7e",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "5": [
+          "ءابائهن",
+          "آبائهن"
+        ],
+        "9": [
+          "إخونهن",
+          "إخوانهن"
+        ],
+        "12": [
+          "إخونهن",
+          "إخوانهن"
+        ],
+        "15": [
+          "أخوتهن",
+          "أخواتهن"
+        ],
+        "21": [
+          "أيمنهن",
+          "أيمانهن"
+        ]
+      }
+    },
+    "33:56": {
+      "arabic": "8b0d7f726b02bdcda5271acbcb8209638ce04170f2c3f2ef69634d52e41d771c",
+      "english": "2ab1db7a621fc08896f37813a0e26900782e844b9c6d5e5f1f8d27a0c3149928",
+      "footnotes": "f888cd9f7a29688614c58a0616349e5ff349dd651034bc38fe99f88924604e1d",
+      "joins": [
+        7
+      ],
+      "spelling": {
+        "3": [
+          "وملئكته",
+          "وملائكته"
+        ],
+        "7": [
+          "يأيها",
+          "ياأيها"
+        ],
+        "9": [
+          "ءامنوا",
+          "آمنوا"
+        ]
+      }
+    },
+    "33:57": {
+      "arabic": "569528d247abef2167f8b930d5235c237987d9bf8704075c1c27fd6ba6a448f0",
+      "english": "be68f91aadb3ba52a6704c0d4f87bff6c3cac51a6bc02045e3bcf714acf61338",
+      "footnotes": "c5a28a3c4ff7465b87dcaf9cf6f796259e2ff54bd9d7a3a6be77e0c0f8dca3b1",
+      "joins": [],
+      "spelling": {
+        "10": [
+          "والأخرة",
+          "والآخرة"
+        ]
+      }
+    },
+    "33:58": {
+      "arabic": "8dd3842d88b4770cdc68808c3b95f50dc0220fb8c8f5d15625e3d82ec2aeb70c",
+      "english": "ca09523eab1329dbd75c636ebdc0313ad4d61751aa2b1b0bb08f4036ce6b4169",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "4": [
+          "والمؤمنت",
+          "والمؤمنات"
+        ],
+        "10": [
+          "بهتنا",
+          "بهتانا"
+        ]
+      }
+    },
+    "33:59": {
+      "arabic": "7b126d14914df95d79561515b8e62c65c9585a97d0f27fe523d66da3b3068025",
+      "english": "66450764b4c06c296eef7d0bdd860d32e99a6850e702fe02ae0ba5241022c0a4",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [
+        1
+      ],
+      "spelling": {
+        "1": [
+          "يأيها",
+          "ياأيها"
+        ],
+        "4": [
+          "لأزوجك",
+          "لأزواجك"
+        ],
+        "11": [
+          "جلبيبهن",
+          "جلابيبهن"
+        ]
+      }
+    },
+    "33:60": {
+      "arabic": "923c0c8d4a49d7ab12f7c5833098bb15a3c253cf44ef890456269b2d68441d29",
+      "english": "f817f0b56b9e9a180a98f319c358343029d718f3b20b6768d66bbc7b115a039e",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "4": [
+          "المنفقون",
+          "المنافقون"
+        ]
+      }
+    },
+    "33:61": {
+      "arabic": "a280d087843184c62d22006d550770132703c60f5aaf1823d90216ad3f9303b0",
+      "english": "d920fc12c7b09003f0d91028322064382180e02216b2fe457f1347962d3aedd2",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {}
+    },
+    "33:62": {
+      "arabic": "5796f278ce73bf9fdc8bd8c6bcb27f6489054f23770286efcf0c2d2ef694cc69",
+      "english": "dcb5efa33f85555e57a8dd593731d7b3ef38ef2f8927814b82e4b0fb2b03044f",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {}
+    },
+    "33:63": {
+      "arabic": "486abab372a96e2c76900d107a367265834eada20fad94f11b2f574a833f3f9b",
+      "english": "caf9c8bc3f4939b4f46848c9555f4fe2b58f5d4bce43cb0d91c403888072a622",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "1": [
+          "يسلك",
+          "يسألك"
+        ]
+      }
+    },
+    "33:64": {
+      "arabic": "c691da8d6085e832749531b7bda3edfafbcd507eef28c059532c8cdfd7c97b9d",
+      "english": "48e4cb825d2f783ebf6cece06b59344358b042fb7a78303e94453985c0fe595b",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "4": [
+          "الكفرين",
+          "الكافرين"
+        ]
+      }
+    },
+    "33:65": {
+      "arabic": "9134c19014b200d33a9b756fd5d72674eba7bebb5f31c1f4815c42a52e3043f6",
+      "english": "566be94f604fd5008fe0a6e8ddf9f4c04fa00adad31d2b5c6477c6aed80251f5",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "1": [
+          "خلدين",
+          "خالدين"
+        ]
+      }
+    },
+    "33:66": {
+      "arabic": "998174903e04cee2087dc2352f038f8680b1e11d559fcc59018f85a7e29e7431",
+      "english": "f59dd9c55708b3c443702b5c37c28a2b475bc288bfb3e9356787497985ded8e4",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [
+        7
+      ],
+      "spelling": {
+        "7": [
+          "يليتنا",
+          "ياليتنا"
+        ]
+      }
+    },
+    "33:67": {
+      "arabic": "02b8b34086ef2309e07026ff5e305c465874ffac3d5974cd72af38cc7fe01c8a",
+      "english": "92c5ac72a79b6c3578b54581aca2f40b94a3cae1e635e24198b5d09796c65ca8",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {}
+    },
+    "33:68": {
+      "arabic": "9fb4eb6dc5fa83f8aed7fbdedfce23b58da787d6845e65ed2687262cd9c956f6",
+      "english": "cc15b2decd818e660787e0a46d4d103b9231037305266b1bbdade808d679e558",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "2": [
+          "ءاتهم",
+          "آتهم"
+        ]
+      }
+    },
+    "33:69": {
+      "arabic": "976724d612e12b36f53106955400df094c5ce95490d812a83bd07d44b95358f9",
+      "english": "2ae38d764f1885669c26d4cff8aca54915c91bba074610ff8461d4c3a336826b",
+      "footnotes": "1aa74bc554e2f0cc3854e10fa4215b4584e11855aa7f33170d8efe336bb934c6",
+      "joins": [
+        1
+      ],
+      "spelling": {
+        "1": [
+          "يأيها",
+          "ياأيها"
+        ],
+        "3": [
+          "ءامنوا",
+          "آمنوا"
+        ],
+        "7": [
+          "ءاذوا",
+          "آذوا"
+        ]
+      }
+    },
+    "33:70": {
+      "arabic": "b20f76b0bb035d2b61e5ee739ab34e159b13987cbaadb1f3a820b4e284cf5936",
+      "english": "81a4c843a528c35ded361ece625d22b035bbdf3396b364b74e27fce425ea8681",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [
+        1
+      ],
+      "spelling": {
+        "1": [
+          "يأيها",
+          "ياأيها"
+        ],
+        "3": [
+          "ءامنوا",
+          "آمنوا"
+        ]
+      }
+    },
+    "33:71": {
+      "arabic": "38770409c5a4a3461034e535e3f8d771e49602cc2be3e8ffdc14f31adced91f6",
+      "english": "d2937d8e9f517130f2c5fc4db2629d763fc4223f7b74ca9f22d2e4a5544e12a6",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "3": [
+          "أعملكم",
+          "أعمالكم"
+        ]
+      }
+    },
+    "33:72": {
+      "arabic": "bb7e56181cf6ca7975d6158ad725f4dbd446f7a9fd9dd4fa9b8daff534423d86",
+      "english": "333d0f19693e885ffb957377dc87b9e8558ee09f9709a45e853a56d5a80dca94",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "5": [
+          "السموت",
+          "السماوات"
+        ],
+        "14": [
+          "الإنسن",
+          "الإنسان"
+        ]
+      }
+    },
+    "33:73": {
+      "arabic": "0f8b6385ee2c54feef88d29dd4347c19b419582eb86e868ffb1796e31366a630",
+      "english": "b640f4fadd52a12595a19ca84814d5b7a2ac2092331e8a260e8e2f8e1e8420bb",
+      "footnotes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "joins": [],
+      "spelling": {
+        "3": [
+          "المنفقين",
+          "المنافقين"
+        ],
+        "4": [
+          "والمنفقت",
+          "والمنافقات"
+        ],
+        "6": [
+          "والمشركت",
+          "والمشركات"
+        ],
+        "11": [
+          "والمؤمنت",
+          "والمؤمنات"
+        ]
+      }
+    }
+  }
+}

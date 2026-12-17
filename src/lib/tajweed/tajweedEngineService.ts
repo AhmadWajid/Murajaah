@@ -6,6 +6,8 @@
  * quranpedia scholar-authored 182-rule corpus and precomputed spans.
  */
 
+import { cues, extraSpans, getPronunciation } from './phonetics'
+import { hams, hamsSpans } from './hams'
 import { getCorpus } from './corpus'
 import { getAnnotations } from './annotations'
 import { getAyahText } from './edition'
@@ -48,6 +50,7 @@ export interface EngineTajweedWord {
   word: number
   text: string
   tajweedRules: EngineTajweedRule[]
+  overlappingRules?: Pick<EngineTajweedRule, 'class' | 'text' | 'startIndex' | 'endIndex' | 'hukumLabelEn'>[]
 }
 
 export interface AyahTajweedData {
@@ -59,7 +62,22 @@ export interface AyahTajweedData {
 let corpusCache: Corpus | null = null
 
 function corpus(): Corpus {
-  if (!corpusCache) corpusCache = getCorpus()
+  if (!corpusCache) {
+    const base = getCorpus()
+    const supplemental = Object.entries(cues)
+    corpusCache = {
+      ...base,
+      topics: [...base.topics,
+        { id: 'wasl', label: { ar: 'الوصل والرسم' } },
+        { id: 'waqf', label: { ar: 'الوقف والسكت' } }, { id: hams.topicId, label: { ar: 'الهمس' } }],
+      categories: [...base.categories,
+        ...Array.from(new Set(supplemental.map(([, cue]) => cue[0]))).map(topic => ({
+          id: 'cue-' + topic, topic, label: { ar: 'علامات التلاوة' },
+        })), { id: hams.categoryId, topic: hams.topicId, label: { ar: 'الحروف المهموسة' } }],
+      hukums: [...base.hukums,
+        ...supplemental.map(([id, cue]) => ({ id, category: 'cue-' + cue[0], label: { ar: cue[1] } })), { id: hams.hukumId, category: hams.categoryId, label: { ar: 'الهمس عند السكون' } }],
+    }
+  }
   return corpusCache
 }
 
@@ -69,10 +87,59 @@ function corpus(): Corpus {
  */
 export function getAyahTajweed(surah: number, ayah: number): AyahTajweedData {
   const text = getAyahText(surah, ayah)
-  const rawSpans = unpack(getAnnotations(), corpus(), `${surah}:${ayah}`)
-  const spans = resolveOverlaps(rawSpans)
+  const rawSpans = getAllSpans(surah, ayah, text)
+  const applicable = rawSpans.filter(s => !s.superseded)
+  const spans = resolveOverlaps(applicable)
   const words = splitIntoWords(text, spans, surah, ayah)
+  const overlaps = applicable.filter(s => !spans.includes(s))
+  if (overlaps.length) {
+    splitIntoWords(text, overlaps, surah, ayah).forEach((word, i) => {
+      if (!word.tajweedRules.length) return
+      words[i].overlappingRules = word.tajweedRules.map(r => ({
+        class: r.class, text: r.text, startIndex: r.startIndex, endIndex: r.endIndex, hukumLabelEn: r.hukumLabelEn,
+      }))
+    })
+  }
   return { text, spans, words }
+}
+
+function getAllSpans(surah: number, ayah: number, text: string) {
+  const ref = `${surah}:${ayah}`
+  const original = unpack(getAnnotations(), corpus(), ref)
+  const cues = extraSpans(ref, text, original)
+  const contextual = cues.filter(s => s.topicId === 'madd')
+  const specific = [...contextual, ...original.filter(s =>
+    s.hukumId.startsWith('madd-lazim') || ['madd-muttasil', 'madd-munfasil'].includes(s.hukumId)
+  )]
+  // Retain source occurrences for inspection, but present the applicable count
+  // only. Compare the madd sign itself, since spans may share adjacent letters.
+  return [...original, ...hamsSpans(text), ...cues].map(span => {
+    const base = ['madd-tabee-kalimi', 'madd-badal'].includes(span.hukumId)
+    const superseded = span.topicId === 'madd' && !contextual.includes(span) &&
+      (base ? specific : contextual).some(other => {
+        const mark = text.indexOf('ٓ', other.start)
+        const anchor = mark >= 0 && mark < other.end ? mark : other.start
+        return span.start <= anchor && anchor < span.end
+      })
+    return { ...span, superseded }
+  })
+}
+
+// A display color is exclusive. A ruling is not. Keep whole cross-word
+// occurrences here, even when another rule wins the color for those letters.
+export function getAyahBreakdown(surah: number, ayah: number) {
+  const text = getAyahText(surah, ayah)
+  const occurrences = getAllSpans(surah, ayah, text)
+    .sort((a, b) => a.start - b.start)
+    .map(span => ({
+      ...span,
+      text: sliceSpan(text, span),
+      hukumLabel: getHukumLabel(span.hukumId),
+      hukumLabelEn: getHukumLabelEn(span.hukumId),
+      ruleLabel: getRuleLabel(span.ruleId),
+      ruleLabelEn: getRuleLabelEn(span.ruleId),
+    }))
+  return { text, occurrences, pronunciation: getPronunciation(`${surah}:${ayah}`, text) }
 }
 
 /**
@@ -169,6 +236,8 @@ function getHukumLabel(hukumId: string): string {
 }
 
 function getRuleLabel(ruleId: string): string {
+  if (Object.hasOwn(cues, ruleId)) return cues[ruleId as keyof typeof cues][1]
+  if (ruleId === hams.ruleId) return 'جريان النَّفَس عند النطق بالحرف الساكن، وفي التاء والكاف يكون الهمس بعد الشدة.'
   let label = ruleLabelCache.get(ruleId)
   if (label !== undefined) return label
   const rule = corpus().rules.find((r) => r.id === ruleId)
@@ -197,11 +266,13 @@ export function getTopicLabelAr(topicId: string): string {
 
 /** Returns the English hukum label for a hukum ID. */
 export function getHukumLabelEn(hukumId: string): string {
+  if (Object.hasOwn(cues, hukumId)) return cues[hukumId as keyof typeof cues][2]
   return HUKUM_LABELS_EN[hukumId] ?? hukumId
 }
 
 /** Returns the English rule label for a rule ID. */
 export function getRuleLabelEn(ruleId: string): string {
+  if (Object.hasOwn(cues, ruleId)) return cues[ruleId as keyof typeof cues][3]
   return RULE_LABELS_EN[ruleId] ?? ruleId
 }
 
@@ -210,7 +281,7 @@ export function getTopicColor(topicId: string): string {
   return TOPIC_COLORS[topicId] ?? 'currentColor'
 }
 
-/** Returns all 7 topics with their labels and colors. */
+/** Returns all topics with their labels and colors. */
 export function getTopics(): Array<{ id: string; labelAr: string; labelEn: string; color: string }> {
   return corpus().topics.map((t) => ({
     id: t.id,

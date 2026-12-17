@@ -6,6 +6,7 @@ export interface TajweedWord {
   word: number;
   text: string;
   tajweedRules: TajweedRule[];
+  overlappingRules?: Pick<TajweedRule, 'class' | 'text' | 'startIndex' | 'endIndex' | 'hukumLabelEn'>[];
   translation?: { text: string };
 }
 
@@ -179,21 +180,8 @@ export const TAJWEED_ENGLISH_DETAILS: Record<string, string> = {
   tarqeeq: 'Light/thin pronunciation of the letter',
 };
 
-// --- New quranpedia tajweed engine (7-topic color system) ---
-// The engine uses 7 topics instead of 21+ rule classes. Colour carries the
-// topic; text carries the ruling. See src/lib/tajweed/ for the full integration.
+export { TOPIC_COLORS } from './tajweed/colors'
 
-export const TOPIC_COLORS: Record<string, string> = {
-  'tafkheem-tarqeeq': '#c2410c',
-  'letter-relations': '#7e22ce',
-  'noon-tanween': '#0369a1',
-  'meem-sakinah': '#0f766e',
-  mushaddadatan: '#a16207',
-  madd: '#be123c',
-  qalqalah: '#15803d',
-};
-
-// Tailwind class equivalents for the 7 topics (used by TajweedAyahText)
 export const TOPIC_TAILWIND_COLORS: Record<string, string> = {
   'tafkheem-tarqeeq': 'text-orange-700',
   'letter-relations': 'text-purple-700',
@@ -202,6 +190,9 @@ export const TOPIC_TAILWIND_COLORS: Record<string, string> = {
   mushaddadatan: 'text-amber-700',
   madd: 'text-rose-700',
   qalqalah: 'text-green-700',
+  wasl: 'text-slate-500',
+  waqf: 'text-amber-800',
+  hams: 'text-indigo-700',
 };
 
 export const TOPIC_ARABIC_NAMES: Record<string, string> = {
@@ -212,6 +203,9 @@ export const TOPIC_ARABIC_NAMES: Record<string, string> = {
   mushaddadatan: 'المشددتان',
   madd: 'المد',
   qalqalah: 'القلقلة',
+  wasl: 'الوصل والرسم',
+  waqf: 'الوقف والسكت',
+  hams: 'الهمس',
 };
 
 export const TOPIC_ENGLISH_NAMES: Record<string, string> = {
@@ -222,6 +216,9 @@ export const TOPIC_ENGLISH_NAMES: Record<string, string> = {
   mushaddadatan: 'Doubled Letters (Ghunnah)',
   madd: 'Prolongation (Madd)',
   qalqalah: 'Qalqalah (Echo)',
+  wasl: 'Joining & silent letters',
+  waqf: 'Stopping signs',
+  hams: 'Hams (Breath flow)',
 };
 
 export interface TajweedRuleInfo {
@@ -357,7 +354,7 @@ export async function getTajweedRuleClasses(): Promise<string[]> {
 
 // --- New quranpedia tajweed engine API functions ---
 
-// Fetch words with tajweed rules from the new engine (7-topic color system).
+// Fetch words with tajweed rules from the new engine.
 // Each word's tajweedRules use topic IDs as the `class` field (e.g. "madd").
 export async function getTajweedWordsFromEngine(surah: number, ayah: number): Promise<TajweedWord[]> {
   try {
@@ -379,7 +376,7 @@ export async function getTajweedWordsFromEngine(surah: number, ayah: number): Pr
   }
 }
 
-// Fetch the 7 topics with their labels and colors.
+// Fetch the topics with their labels and colors.
 export async function getTajweedTopics(): Promise<Array<{ id: string; labelAr: string; labelEn: string; color: string }>> {
   try {
     const response = await fetch('/api/tajweed-engine?action=topics');

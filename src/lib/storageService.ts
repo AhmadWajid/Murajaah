@@ -415,7 +415,7 @@ export async function saveFontSettings(settings: {
 
 export async function loadFontSettings() {
   const defaults = {
-    arabicFontSize: 24, translationFontSize: 20, fontTargetArabic: true,
+    arabicFontSize: 32, translationFontSize: 17, fontTargetArabic: true,
     fontSize: 24, padding: 16, layoutMode: 'single' as const,
     selectedLanguage: 'en', selectedTranslation: 'en.hilali', enableTajweed: true,
   };

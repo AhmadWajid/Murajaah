@@ -16,6 +16,9 @@ export const TOPIC_LABELS_EN: Readonly<Record<string, string>> = {
   'meem-sakinah': 'Meem Sakinah',
   mushaddadatan: 'Doubled Letters (Ghunnah)',
   madd: 'Prolongation (Madd)',
+  wasl: 'Joining & silent letters',
+  waqf: 'Stopping signs',
+  hams: 'Hams (Breath flow)',
   qalqalah: 'Qalqalah (Echo Sound)',
 }
 
@@ -82,10 +85,10 @@ export const HUKUM_LABELS_EN: Readonly<Record<string, string>> = {
   'noon-mushaddadah': 'Doubled Noon (Ghunnah — 2 counts)',
   'meem-mushaddadah': 'Doubled Meem (Ghunnah — 2 counts)',
   // Madd tabee (natural prolongation)
-  'madd-tabee-kalimi': 'Natural Madd (Madd Tabi\'i — 2 counts)',
+  'madd-tabee-kalimi': 'Natural Madd · 2 counts',
   // Leen (soft prolongation)
-  'leen-waw': 'Soft Waw (Leen — 2-6 counts)',
-  'leen-yaa': 'Soft Yaa (Leen — 2-6 counts)',
+  'leen-waw': 'Soft Waw (Leen)',
+  'leen-yaa': 'Soft Yaa (Leen)',
   // Madd iwad (compensation)
   'madd-iwad': 'Madd al-Iwad (compensation at pause — 2 counts)',
   // Madd silah sughra (small connecting madd)
@@ -98,12 +101,13 @@ export const HUKUM_LABELS_EN: Readonly<Record<string, string>> = {
   // Madd muttasil (connected obligatory madd)
   'madd-muttasil': 'Obligatory Connected Madd (Madd Muttasil — 4-5 counts)',
   // Madd munfasil (separated permissible madd)
-  'madd-munfasil': 'Permissible Separated Madd (Madd Munfasil — 2-4-5 counts)',
+  'madd-munfasil': 'Permissible Separated Madd (Madd Munfasil — 4 or 5 counts)',
   // Meem sakinah — ikhfa shafawi
   'ikhfa-shafawi-meem': 'Ikhfa of Meem Sakinah (hidden before ب)',
   // Meem sakinah — izhar shafawi
   'izhar-shafawi-meem': 'Izhar of Meem Sakinah (clear, except before ب/م)',
   // Qalqalah ranks
+  'hams-sukoon': 'Hams with sukoon',
   'qalqalah-sughra': 'Minor Qalqalah (middle of word)',
   'qalqalah-mutatarrifa': 'Qalqalah at Word End (not followed by sukoon)',
   'qalqalah-kubra': 'Major Qalqalah (at pause on sukoon)',
@@ -300,9 +304,9 @@ export const RULE_LABELS_EN: Readonly<Record<string, string>> = {
   'noon-mushaddadah.1': 'Doubled noon (shadda on noon)',
   'meem-mushaddadah.1': 'Doubled meem (shadda on meem)',
   // Madd tabee — natural (2 counts)
-  'madd-tabee-kalimi.1': 'Sukoon alef preceded by a fatha letter (except open hamza)',
-  'madd-tabee-kalimi.2': 'Sukoon waw preceded by a damma letter (except damma hamza)',
-  'madd-tabee-kalimi.3': 'Sukoon yaa preceded by a kasra letter (except kasra hamza)',
+  'madd-tabee-kalimi.1': 'An alif follows a fathah. Hold the long ā sound for two counts.',
+  'madd-tabee-kalimi.2': 'A waw follows a dammah. Hold the long ū sound for two counts.',
+  'madd-tabee-kalimi.3': 'A yaa follows a kasrah. Hold the long ī sound for two counts.',
   // Leen (soft madd)
   'leen-waw.1': 'Sukoon waw preceded by a fatha letter',
   'leen-yaa.1': 'Sukoon yaa preceded by a fatha letter',
@@ -334,6 +338,7 @@ export const RULE_LABELS_EN: Readonly<Record<string, string>> = {
   'madd-munfasil.3': 'Waw al-jamaa sakinah preceded by damma, followed by hamza at start of next word (the alef after waw is the separating alef)',
   'madd-munfasil.4': 'Sukoon yaa preceded by kasra at end of word, followed by hamza at start of next word',
   // Qalqalah ranks
+  'hams-sukoon.1': 'Let the breath flow gently. For ت and ك, close the articulation point first, then release the breath without adding a vowel.',
   'qalqalah-sughra.1': 'A qalqalah letter (ق ط ب ج د) with sukoon in the middle of a word',
   'qalqalah-mutatarrifa.1': 'A qalqalah letter (ق ط ب ج د) with sukoon at the end of a word',
   'qalqalah-kubra.1': 'A qalqalah letter (ق ط ب ج د) at the end of an ayah (at pause)',

@@ -1,675 +1,387 @@
-'use client';
+'use client'
 
-import { useEffect, useRef, useState } from 'react';
-import { Repeat, X } from 'lucide-react';
-import { saveAudioSettings, loadAudioSettings } from '@/lib/storageService';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import * as Slider from '@radix-ui/react-slider'
+import { Check, Pause, Play, Repeat, RotateCcw, SkipBack, SkipForward, X } from 'lucide-react'
+import { getAyahAudioPlan, getReciterById, type AudioPlan } from '@/lib/recitations'
+import { getSurahName } from '@/lib/quran'
+import { adjacentVerse, moveBoundary, speeds, timeLabel, type Section, type Verse } from '@/lib/recitationControls'
+import { saveAudioSettings, loadAudioSettings } from '@/lib/storageService'
 
-interface AudioPlayerProps {
-  currentAudio: HTMLAudioElement | null;
-  isPlaying: boolean;
-  currentTime: number;
-  duration: number;
-  currentPlayingAyah: { surah: number; ayah: number } | null;
-  onTogglePlayPause: () => void;
-  onStop: () => void;
-  onPlayNext?: () => void;
-  /** Absolute offset (seconds) of the current ayah segment within the audio file.
-   *  Non-zero for surah-mode reciters; the progress bar/loop markers operate
-   *  relative to the segment and this offset is added when seeking. */
-  seekOffset?: number;
-  /** Absolute end (seconds) of the current ayah segment within the audio file.
-   *  When > 0, auto-advance triggers at this point instead of the 'ended' event. */
-  segmentEnd?: number;
-  /** English reciter name for display */
-  reciterName?: string;
-  /** Arabic reciter name for display */
-  reciterArabicName?: string;
-  /** English surah name for display */
-  surahName?: string;
-  /** Arabic surah name for display */
-  surahArabicName?: string;
+interface PlayerProps {
+  track: Verse | null
+  reciterId: string
+  paused: boolean
+  setPaused: (value: boolean) => void
+  onChange: (verse: Verse) => void
+  onLocate: (verse: Verse) => void
+  onStop: () => void
 }
 
-export default function AudioPlayer({
-  currentAudio,
-  isPlaying,
-  currentTime,
-  duration,
-  currentPlayingAyah,
-  onTogglePlayPause,
-  onStop,
-  onPlayNext,
-  seekOffset = 0,
-  segmentEnd = 0,
-  reciterName,
-  reciterArabicName,
-  surahName,
-  surahArabicName,
-}: AudioPlayerProps) {
-  const [loopMode, setLoopMode] = useState<'none' | 'custom'>('none');
-  const [customLoop, setCustomLoop] = useState<{ start: number; end: number }>({ start: 0, end: 0 });
-  const [playbackSpeed, setPlaybackSpeed] = useState(1);
-  const [showCustomLoopInputs, setShowCustomLoopInputs] = useState(false);
-  const [isStartSet, setIsStartSet] = useState(false);
-  const [isEndSet, setIsEndSet] = useState(false);
-  const [settingsLoaded, setSettingsLoaded] = useState(false);
-  const [isHoveringProgress, setIsHoveringProgress] = useState(false);
-  const [isScrubbing, setIsScrubbing] = useState(false);
+type Settings = {speed: number; repeat: boolean}
+type Panel = 'speed' | 'repeat' | 'section'
 
-  // Drag state for loop markers
-  const draggingMarker = useRef<'start' | 'end' | null>(null);
-  const progressRef = useRef<HTMLDivElement>(null);
-  const mobileProgressRef = useRef<HTMLDivElement>(null);
-
-  // Cycle through speeds
-  const speedOptions = [0.5, 0.75, 1, 1.25, 1.5, 2];
-  const cycleSpeed = () => {
-    const currentIndex = speedOptions.indexOf(playbackSpeed);
-    const nextIndex = (currentIndex + 1) % speedOptions.length;
-    setPlaybackSpeed(speedOptions[nextIndex]);
-  };
-
-  // Load initial settings on mount
+export default function AudioPlayer(props: PlayerProps) {
+  const [settings, setSettings] = useState<Settings>({speed:1, repeat:false})
+  const edited = useRef(false)
   useEffect(() => {
-    const loadSettings = async () => {
-      try {
-        const settings = await loadAudioSettings();
-        if (settings) {
-          if (settings.loopMode === 'none' || settings.loopMode === 'custom') {
-            setLoopMode(settings.loopMode);
-          }
-          if (settings.customLoop && (settings.customLoop.start !== undefined || settings.customLoop.end !== undefined)) {
-            const start = settings.customLoop.start || 0;
-            const end = settings.customLoop.end || 0;
-            setCustomLoop({ start, end });
-            if (start !== 0 || end !== 0) {
-              setIsStartSet(true);
-              if (end !== 0) setIsEndSet(true);
-            }
-          }
-          if (typeof settings.playbackSpeed === 'number') {
-            setPlaybackSpeed(settings.playbackSpeed);
-          }
-        }
-      } catch (error) {
-        console.error('Error loading audio settings:', error);
-      } finally {
-        setSettingsLoaded(true);
-      }
-    };
-    loadSettings();
-  }, []);
+    let cancelled = false
+    loadAudioSettings().then(saved => {
+      if (!cancelled && !edited.current) setSettings({
+        speed:speeds.includes(saved.playbackSpeed) ? saved.playbackSpeed : 1,
+        repeat:saved.loopMode === 'custom',
+      })
+    }).catch(() => {})
+    return () => {cancelled = true}
+  }, [])
 
-  useEffect(() => {
-    if (settingsLoaded) saveAudioSettings({ loopMode });
-  }, [loopMode, settingsLoaded]);
+  function update(changes: Partial<Settings>) {
+    edited.current = true
+    const next = {...settings,...changes}
+    setSettings(next)
+    // Times are specific to this recording. Only carry whole-ayah repeat and speed across tracks.
+    void saveAudioSettings({loopMode:next.repeat ? 'custom' : 'none', playbackSpeed:next.speed})
+  }
 
-  useEffect(() => {
-    if (settingsLoaded) saveAudioSettings({ customLoop });
-  }, [customLoop, settingsLoaded]);
+  const {track,reciterId} = props
+  if (!track) return null
+  return <TrackPlayer key={reciterId+'-'+track.surah+'-'+track.ayah} {...props} track={track}
+    {...settings} update={update}/>
+}
 
-  useEffect(() => {
-    if (settingsLoaded) saveAudioSettings({ playbackSpeed });
-  }, [playbackSpeed, settingsLoaded]);
+function TrackPlayer({track, reciterId, paused, setPaused, onStop, onChange, onLocate, speed, repeat, update}:
+  PlayerProps & Settings & {track: Verse; update: (changes:Partial<Settings>) => void}) {
+  const root = useRef<HTMLElement>(null)
+  const audio = useRef<HTMLAudioElement>(null)
+  const advanced = useRef(false)
+  const [panel, setPanel] = useState<Panel>()
+  const [plan, setPlan] = useState<AudioPlan>()
+  const [error, setError] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [time, setTime] = useState(0)
+  const [duration, setDuration] = useState(0)
+  const [section, setSection] = useState<Section>()
+  const [startMarked, setStartMarked] = useState(false)
+  const [endMarked, setEndMarked] = useState(false)
+  const offset = plan?.segmentStart ?? 0
+  const range = section ?? {start:0, end:duration}
+  const previous = adjacentVerse(track,-1)
+  const next = adjacentVerse(track,1)
+  const name = getSurahName(track.surah)
+  const ref = track.surah+':'+track.ayah
+  const reciter = getReciterById(reciterId)
 
-  // Reset custom loop markers when changing Ayah
-  useEffect(() => {
-    if (currentPlayingAyah) handleReset();
-  }, [currentPlayingAyah]);
-
-  // Apply playback speed
-  useEffect(() => {
-    if (currentAudio) currentAudio.playbackRate = playbackSpeed;
-  }, [currentAudio, playbackSpeed]);
-
-  // Handle loop logic + segment-based auto-advance (surah-mode reciters)
-  useEffect(() => {
-    if (!currentAudio) return;
-    currentAudio.loop = false;
-
-    if (loopMode === 'custom') {
-      // Determine the effective loop boundaries:
-      // - If the user set custom markers, use those (segment-relative + seekOffset)
-      // - If no end marker is set, loop the whole verse:
-      //     verse mode → handleEnded catches the file end
-      //     surah mode → use segmentEnd as the loop point (file keeps playing)
-      const loopEndAbsolute = isEndSet && customLoop.end > 0
-        ? seekOffset + customLoop.end
-        : (segmentEnd > 0 ? segmentEnd : 0); // 0 = defer to handleEnded
-      const loopStartAbsolute = seekOffset + customLoop.start;
-
-      const handleTimeUpdate = () => {
-        if (loopEndAbsolute > 0 && currentAudio.currentTime >= loopEndAbsolute) {
-          currentAudio.currentTime = loopStartAbsolute;
-          currentAudio.play();
-        }
-      };
-      const handleEnded = () => {
-        currentAudio.currentTime = loopStartAbsolute;
-        currentAudio.play();
-      };
-      currentAudio.addEventListener('timeupdate', handleTimeUpdate);
-      currentAudio.addEventListener('ended', handleEnded);
-      return () => {
-        currentAudio.removeEventListener('timeupdate', handleTimeUpdate);
-        currentAudio.removeEventListener('ended', handleEnded);
-      };
-    } else if (loopMode === 'none' && onPlayNext) {
-      if (segmentEnd > 0) {
-        // Surah-mode: auto-advance when playback reaches the segment end,
-        // since the underlying file keeps playing past the ayah boundary.
-        // Also handle 'ended' as a fallback (e.g. last ayah where file ends
-        // before or at segmentEnd due to timing precision).
-        let advanced = false;
-        const triggerNext = () => {
-          if (!advanced) {
-            advanced = true;
-            onPlayNext();
-          }
-        };
-        const handleTimeUpdate = () => {
-          if (currentAudio.currentTime >= segmentEnd) triggerNext();
-        };
-        const handleEnded = () => triggerNext();
-        currentAudio.addEventListener('timeupdate', handleTimeUpdate);
-        currentAudio.addEventListener('ended', handleEnded);
-        return () => {
-          currentAudio.removeEventListener('timeupdate', handleTimeUpdate);
-          currentAudio.removeEventListener('ended', handleEnded);
-        };
-      } else {
-        // Verse-mode: auto-advance when the per-ayah file ends.
-        // On mobile, the 'ended' event can be unreliable, so we also watch
-        // timeupdate as a fallback when playback reaches the end.
-        let advanced = false;
-        const triggerNext = () => {
-          if (!advanced) {
-            advanced = true;
-            onPlayNext();
-          }
-        };
-        const handleEnded = () => triggerNext();
-        const handleTimeUpdate = () => {
-          if (currentAudio.duration > 0 &&
-              currentAudio.currentTime >= currentAudio.duration - 0.25 &&
-              !currentAudio.paused) {
-            triggerNext();
-          }
-        };
-        currentAudio.addEventListener('ended', handleEnded);
-        currentAudio.addEventListener('timeupdate', handleTimeUpdate);
-        return () => {
-          currentAudio.removeEventListener('ended', handleEnded);
-          currentAudio.removeEventListener('timeupdate', handleTimeUpdate);
-        };
-      }
-    }
-  }, [currentAudio, loopMode, customLoop, duration, isEndSet, onPlayNext, seekOffset, segmentEnd]);
-
-  // Auto-show/hide custom loop inputs
-  useEffect(() => {
-    if (loopMode === 'custom') setShowCustomLoopInputs(true);
-    else setShowCustomLoopInputs(false);
-  }, [loopMode]);
-
-  // Unified drag handler for both progress scrubbing and loop marker dragging
-  useEffect(() => {
-    if (!isScrubbing && !draggingMarker.current) return;
-
-    const getRef = () => progressRef.current || mobileProgressRef.current;
-
-    const onMove = (e: MouseEvent | TouchEvent) => {
-      const ref = getRef();
-      if (!ref || duration <= 0) return;
-      if ('touches' in e) e.preventDefault();
-      const rect = ref.getBoundingClientRect();
-      const clientX = 'touches' in e ? e.touches[0].clientX : (e as MouseEvent).clientX;
-      const x = Math.max(0, Math.min(clientX - rect.left, rect.width));
-      const time = (x / rect.width) * duration;
-      if (!isFinite(time)) return;
-
-      if (draggingMarker.current === 'start') {
-        handleSetStart(time);
-      } else if (draggingMarker.current === 'end') {
-        handleSetEnd(time);
-      } else if (isScrubbing && currentAudio) {
-        currentAudio.currentTime = seekOffset + time;
-      }
-    };
-    const onUp = () => {
-      setIsScrubbing(false);
-      draggingMarker.current = null;
-    };
-
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
-    window.addEventListener('touchmove', onMove, { passive: false });
-    window.addEventListener('touchend', onUp);
+  // Keep the sticky index, settings and verse navigation aligned at every width.
+  useLayoutEffect(() => {
+    const bar = root.current!
+    const surface = bar.closest<HTMLElement>('.reading-surface')!
+    const measure = () => surface.style.setProperty('--player-height', bar.offsetHeight+'px')
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(bar)
     return () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-      window.removeEventListener('touchmove', onMove);
-      window.removeEventListener('touchend', onUp);
-    };
-  }, [isScrubbing, draggingMarker.current, currentAudio, duration, seekOffset]);
-
-  const handleSetStart = (time: number) => {
-    const newStart = Math.max(0, Math.min(duration, time));
-    if (isEndSet && newStart >= customLoop.end) {
-      setCustomLoop({ start: newStart, end: 0 });
-      setIsEndSet(false);
-    } else {
-      setCustomLoop(prev => ({ ...prev, start: newStart }));
+      observer.disconnect()
+      surface.style.removeProperty('--player-height')
     }
-    setIsStartSet(true);
-  };
+  }, [])
 
-  const handleSetEnd = (time: number) => {
-    const newEnd = Math.max(0, Math.min(duration, time));
-    if (isStartSet && newEnd <= customLoop.start) {
-      setCustomLoop({ start: newEnd, end: customLoop.start });
-      setIsStartSet(true);
-      setIsEndSet(true);
-    } else {
-      setCustomLoop(prev => ({ ...prev, end: newEnd }));
-      setIsEndSet(true);
-    }
-  };
-
-  const handleReset = () => {
-    setCustomLoop({ start: 0, end: 0 });
-    setIsStartSet(false);
-    setIsEndSet(false);
-  };
-
-  // Keyboard controls
   useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (!currentAudio || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.metaKey || event.ctrlKey || event.altKey) return;
-      switch (event.key) {
-        case ' ':
-          event.preventDefault();
-          onTogglePlayPause();
-          break;
-        case 'ArrowLeft':
-          event.preventDefault();
-          currentAudio.currentTime = Math.max(seekOffset, currentAudio.currentTime - 10);
-          break;
-        case 'ArrowRight':
-          event.preventDefault();
-          currentAudio.currentTime = Math.min(segmentEnd > 0 ? segmentEnd : currentAudio.duration, currentAudio.currentTime + 10);
-          break;
-        case 'ArrowUp':
-          event.preventDefault();
-          currentAudio.volume = Math.min(1, currentAudio.volume + 0.1);
-          break;
-        case 'ArrowDown':
-          event.preventDefault();
-          currentAudio.volume = Math.max(0, currentAudio.volume - 0.1);
-          break;
-        case 'Escape':
-          event.preventDefault();
-          onStop();
-          break;
-        case 'm':
-        case 'M': {
-          event.preventDefault();
-          setLoopMode('custom');
-          setShowCustomLoopInputs(true);
-          // Convert absolute audio time to segment-relative time for loop markers
-          const now = currentAudio.currentTime - seekOffset;
-          if (!isStartSet) handleSetStart(now);
-          else if (!isEndSet) handleSetEnd(now);
-          else handleReset();
-          break;
-        }
-        case '[': {
-          event.preventDefault();
-          setLoopMode('custom');
-          setShowCustomLoopInputs(true);
-          handleSetStart(currentAudio.currentTime - seekOffset);
-          break;
-        }
-        case ']': {
-          event.preventDefault();
-          setLoopMode('custom');
-          setShowCustomLoopInputs(true);
-          handleSetEnd(currentAudio.currentTime - seekOffset);
-          break;
-        }
-        case 'c':
-        case 'C': {
-          if (loopMode === 'custom' || showCustomLoopInputs) {
-            event.preventDefault();
-            handleReset();
-          }
-          break;
-        }
+    let stale = false
+    const element = audio.current!
+    getAyahAudioPlan(reciterId,track.surah,track.ayah).then(result => {
+      if (!stale) setPlan(result)
+    }).catch(() => {
+      if (!stale) {setError(true); setPaused(true)}
+    })
+    return () => {
+      stale = true
+      element.pause()
+      element.removeAttribute('src')
+      element.load()
+    }
+  }, [reciterId, track.surah, track.ayah, attempt, setPaused])
+
+  useEffect(() => {
+    if (audio.current) audio.current.playbackRate = speed
+  }, [speed, plan])
+
+  useEffect(() => {
+    const element = audio.current
+    if (!element || !plan || error) return
+    if (paused) {element.pause(); return}
+    // Full-surah tracks must be positioned before the first sound.
+    if (plan.mode === 'surah' && !duration) return
+    let stale = false
+    element.play().catch(reason => {
+      if (stale) return
+      setPaused(true)
+      if (reason.name !== 'NotAllowedError' && reason.name !== 'AbortError') setError(true)
+    })
+    return () => {stale = true}
+  }, [plan, paused, error, duration, setPaused])
+
+  function seek(seconds: number) {
+    const element = audio.current
+    if (!element || !duration) return
+    const target = Math.min(range.end, Math.max(range.start, seconds))
+    element.currentTime = offset + target
+    setTime(target)
+  }
+
+  function boundary() {
+    const element = audio.current
+    if (!element || paused || advanced.current || error) return
+    if (repeat) {
+      seek(range.start)
+      if (element.paused) element.play().catch(() => {if (audio.current === element) setPaused(true)})
+    } else {
+      advanced.current = true
+      element.pause()
+      if (next) onChange(next)
+      else onStop()
+    }
+  }
+
+  function changeRange(value: Section) {
+    setSection(value)
+    if (time < value.start || time >= value.end) {
+      const element = audio.current
+      if (element) element.currentTime = offset + value.start
+      setTime(value.start)
+    }
+  }
+
+  function resetRange() {
+    setSection(undefined)
+    setStartMarked(false)
+    setEndMarked(false)
+  }
+
+  function mark(edge: keyof Section) {
+    if (!duration) return
+    if (!repeat) update({repeat:true})
+    changeRange(moveBoundary(range, edge, (audio.current?.currentTime ?? offset) - offset, duration))
+    if (edge === 'start') setStartMarked(true)
+    else setEndMarked(true)
+  }
+
+  function togglePlayback() {
+    if (error) {
+      setPlan(undefined)
+      setDuration(0)
+      setTime(0)
+      resetRange()
+      setError(false)
+      setAttempt(v => v+1)
+      setPaused(false)
+      return
+    }
+    if (paused && time >= range.end) seek(range.start)
+    setPaused(!paused)
+  }
+
+  const returnTo = useRef<'speed' | 'repeat'>('repeat')
+  const restoreFocus = useRef(false)
+
+  function openPanel(value: Panel) {
+    returnTo.current = value === 'speed' ? 'speed' : 'repeat'
+    setPanel(current => value !== 'section' && current === value ? undefined : value)
+  }
+
+  function closePanel() {
+    restoreFocus.current = true
+    setPanel(undefined)
+  }
+
+  useLayoutEffect(() => {
+    if (panel) {
+      root.current?.querySelector<HTMLElement>('.audio-editor [aria-pressed=true], .audio-editor [role=slider]')?.focus({preventScroll:true})
+    } else if (restoreFocus.current) {
+      root.current?.querySelector<HTMLElement>(`[data-setting="${returnTo.current}"]`)?.focus({preventScroll:true})
+      restoreFocus.current = false
+    }
+  }, [panel])
+
+  useEffect(() => {
+    if (!panel) return
+    const outside = (e: Event) => {
+      if (!root.current?.contains(e.target as Node)) setPanel(undefined)
+    }
+    // Collapsing on pointerdown would move a verse out from under the user's tap.
+    document.addEventListener('click',outside,true)
+    return () => {
+      document.removeEventListener('click',outside,true)
+    }
+  }, [panel])
+
+  useEffect(() => {
+    function keyboard(e: KeyboardEvent) {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('[role=dialog]')) return
+      if (e.target instanceof HTMLElement && e.target.closest('input,textarea,select,[contenteditable]')) return
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        if (panel) closePanel()
+        else onStop()
+        return
       }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [currentAudio, onTogglePlayPause, onStop, isStartSet, isEndSet, loopMode, showCustomLoopInputs, duration, customLoop, seekOffset, segmentEnd]);
+      if (e.target instanceof HTMLElement && (e.target.closest('[role=slider]') ||
+          (e.key === ' ' && e.target.closest('button,[role=button]')))) return
+      const element = audio.current
+      if (!element) return
+      switch (e.key.toLowerCase()) {
+        case ' ': togglePlayback(); break
+        case 'arrowleft': seek(time-10); break
+        case 'arrowright': seek(time+10); break
+        case 'arrowup': element.volume = Math.min(1,element.volume+0.1); break
+        case 'arrowdown': element.volume = Math.max(0,element.volume-0.1); break
+        case 'm':
+        case '[':
+        case ']':
+          if (e.repeat || !duration) return
+          openPanel('section')
+          if (e.key === '[' || (e.key !== ']' && !startMarked)) mark('start')
+          else if (e.key === ']' || !endMarked) mark('end')
+          else {resetRange(); closePanel()}
+          break
+        case 'c':
+          if (!section) return
+          resetRange()
+          if (panel === 'section') closePanel()
+          break
+        default: return
+      }
+      e.preventDefault()
+    }
+    document.addEventListener('keydown',keyboard)
+    return () => document.removeEventListener('keydown',keyboard)
+  })
 
-  const formatTime = (time: number) => {
-    const minutes = Math.floor(time / 60);
-    const seconds = Math.floor(time % 60);
-    return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-  };
-
-  if (!currentAudio) return null;
-
-  const progressPct = duration > 0 ? (currentTime / duration) * 100 : 0;
-  const startPct = duration > 0 ? (customLoop.start / duration) * 100 : 0;
-  const endPct = duration > 0 ? ((isEndSet && customLoop.end > 0 ? customLoop.end : duration) / duration) * 100 : 100;
-  const hasLoopMarkers = showCustomLoopInputs && (isStartSet || isEndSet);
-  const isExpanded = isHoveringProgress || isScrubbing || !!draggingMarker.current;
-
-  // ─── Shared progress bar with integrated loop markers ───
-  const renderProgressBar = (ref: React.RefObject<HTMLDivElement | null>, isMobile: boolean) => {
-    const trackH = isMobile
-      ? 'h-1'
-      : (isExpanded ? 'h-1.5' : 'h-1');
-
-    return (
-      <div
-        ref={ref}
-        className={`relative ${isMobile ? 'w-full h-7' : 'w-full h-5'} flex items-center cursor-pointer select-none`}
-        onMouseDown={(e) => {
-          if (!currentAudio || duration <= 0) return;
-          // Check if clicking near a loop marker (within 8px)
-          if (hasLoopMarkers) {
-            const rect = e.currentTarget.getBoundingClientRect();
-            const clickX = e.clientX - rect.left;
-            const startX = (startPct / 100) * rect.width;
-            const endX = (endPct / 100) * rect.width;
-            if (isStartSet && Math.abs(clickX - startX) < 8) {
-              e.stopPropagation();
-              draggingMarker.current = 'start';
-              return;
-            }
-            if (isEndSet && Math.abs(clickX - endX) < 8) {
-              e.stopPropagation();
-              draggingMarker.current = 'end';
-              return;
-            }
-          }
-          setIsScrubbing(true);
-          const rect = e.currentTarget.getBoundingClientRect();
-          currentAudio.currentTime = seekOffset + ((e.clientX - rect.left) / rect.width) * duration;
-        }}
-        onTouchStart={(e) => {
-          if (!currentAudio || duration <= 0) return;
-          if (hasLoopMarkers) {
-            const rect = e.currentTarget.getBoundingClientRect();
-            const touchX = e.touches[0].clientX - rect.left;
-            const startX = (startPct / 100) * rect.width;
-            const endX = (endPct / 100) * rect.width;
-            if (isStartSet && Math.abs(touchX - startX) < 14) {
-              e.stopPropagation();
-              draggingMarker.current = 'start';
-              return;
-            }
-            if (isEndSet && Math.abs(touchX - endX) < 14) {
-              e.stopPropagation();
-              draggingMarker.current = 'end';
-              return;
-            }
-          }
-          setIsScrubbing(true);
-          const rect = e.currentTarget.getBoundingClientRect();
-          const x = e.touches[0].clientX - rect.left;
-          currentAudio.currentTime = seekOffset + (Math.max(0, Math.min(x, rect.width)) / rect.width) * duration;
-        }}
-      >
-        {/* Track background */}
-        <div className={`absolute left-0 right-0 rounded-full bg-black/[0.08] dark:bg-white/[0.08] transition-all duration-150 ${trackH}`}>
-
-          {/* Loop region highlight — rendered on the track itself */}
-          {hasLoopMarkers && duration > 0 && (
-            <div
-              className="absolute inset-y-0 rounded-full bg-accent/20 transition-all duration-75"
-              style={{ left: `${startPct}%`, width: `${endPct - startPct}%` }}
-            />
-          )}
-
-          {/* Progress fill */}
-          <div
-            className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-75"
-            style={{
-              width: `${progressPct}%`,
-              background: 'linear-gradient(90deg, #D4AF37 0%, #E0BC40 50%, #D4AF37 100%)',
-            }}
-          />
-        </div>
-
-        {/* Loop start marker */}
-        {isStartSet && hasLoopMarkers && duration > 0 && (
-          <div
-            className="absolute top-1/2 -translate-y-1/2 z-20 pointer-events-none"
-            style={{ left: `${startPct}%` }}
-          >
-            {/* Vertical tick */}
-            <div className={`absolute left-1/2 -translate-x-1/2 w-[3px] rounded-full bg-accent shadow-sm transition-all duration-150 ${isMobile ? 'h-3.5 -top-[7px]' : isExpanded ? 'h-3 -top-[6px]' : 'h-2.5 -top-[5px]'}`} />
-            {/* Time label — only on hover/scrub */}
-            {(isExpanded || isMobile) && (
-              <div className="absolute -top-5 left-1/2 -translate-x-1/2 bg-accent text-accent-foreground text-[7px] font-bold font-sans tabular-nums px-1 py-px rounded-full whitespace-nowrap pointer-events-none">
-                {formatTime(customLoop.start)}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Loop end marker */}
-        {isEndSet && hasLoopMarkers && duration > 0 && (
-          <div
-            className="absolute top-1/2 -translate-y-1/2 z-20 pointer-events-none"
-            style={{ left: `${endPct}%` }}
-          >
-            <div className={`absolute left-1/2 -translate-x-1/2 w-[3px] rounded-full bg-orange-500 dark:bg-orange-400 shadow-sm transition-all duration-150 ${isMobile ? 'h-3.5 -top-[7px]' : isExpanded ? 'h-3 -top-[6px]' : 'h-2.5 -top-[5px]'}`} />
-            {(isExpanded || isMobile) && (
-              <div className="absolute -top-5 left-1/2 -translate-x-1/2 bg-orange-500 dark:bg-orange-400 text-white dark:text-gray-950 text-[7px] font-bold font-sans tabular-nums px-1 py-px rounded-full whitespace-nowrap pointer-events-none">
-                {formatTime(customLoop.end)}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Progress thumb */}
-        <div
-          className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 rounded-full transition-all duration-150 ${
-            isMobile
-              ? 'w-3 h-3 opacity-100'
-              : isExpanded
-                ? 'w-3 h-3 opacity-100'
-                : 'w-0 h-0 opacity-0'
-          }`}
-          style={{
-            left: `${progressPct}%`,
-            background: 'linear-gradient(135deg, #E0BC40, #D4AF37)',
-            boxShadow: '0 1px 4px rgba(180, 140, 30, 0.3), inset 0 0.5px 0 rgba(255,255,255,0.2)',
-          }}
-        />
+  const timelineLength = range.end - range.start
+  const timelinePosition = Math.min(timelineLength, Math.max(0, time - range.start))
+  const repeatMode = section ? 'Section' : repeat ? 'Whole ayah' : 'Off'
+  const transport = error ? 'Retry audio' : paused ? 'Play' : 'Pause'
+  return <section className="recitation border-t" ref={root} aria-label="Recitation player">
+    <audio ref={audio} src={plan?.url} preload="auto"
+      onLoadedMetadata={e => {
+        if (!plan) return
+        const media = e.currentTarget
+        const length = plan.mode === 'surah' ? plan.segmentEnd-offset : media.duration
+        if (!Number.isFinite(length) || length <= 0 || offset >= media.duration) {
+          setError(true); setPaused(true); return
+        }
+        if (offset) media.currentTime = offset
+        media.playbackRate = speed
+        setDuration(length)
+      }}
+      onError={() => {if (plan) {setError(true); setPaused(true)}}}
+      onTimeUpdate={e => {
+        if (!duration) return
+        const element = e.currentTarget
+        const elapsed = element.currentTime-offset
+        setTime(Math.max(0,Math.min(elapsed,duration)))
+        // Use ended for per-ayah files so the final consonant is never cut short.
+        if (!element.paused && (section || plan?.mode === 'surah') && elapsed >= range.end) boundary()
+      }}
+      onPause={e => {
+        if (!advanced.current && !e.currentTarget.ended && !paused && e.currentTarget.paused) setPaused(true)
+      }}
+      onEnded={boundary}
+    />
+    <div className="recitation-row">
+      <div className="audio-transport">
+        <button className="transport-step" aria-label="Previous ayah" disabled={!previous} onClick={() => previous && onChange(previous)}>
+          <SkipBack size={15} fill="currentColor"/>
+        </button>
+        <button className="size-9 rounded-full grid place-items-center bg-primary text-primary-foreground hover:opacity-90"
+          onClick={togglePlayback} aria-label={transport}>
+          {error ? <RotateCcw size={18}/> : paused ? <Play size={16} fill="currentColor" className="ml-0.5"/> : <Pause size={16} fill="currentColor"/>}
+        </button>
+        <button className="transport-step" aria-label="Next ayah" disabled={!next} onClick={() => next && onChange(next)}>
+          <SkipForward size={15} fill="currentColor"/>
+        </button>
       </div>
-    );
-  };
+      <button className="recitation-info text-left rounded-md hover:text-primary" aria-label={'Go to '+name+' '+ref}
+        onClick={() => onLocate(track)}>
+        <span className="flex gap-1.5 items-center text-sm font-semibold">
+          <span className="truncate">{name}</span><span className="text-primary tabular-nums">{ref}</span>
+        </span>
+        <span className="block truncate text-xs text-muted-foreground">{reciter.englishName}</span>
+      </button>
 
-  return (
-    <div className="fixed bottom-0 left-0 right-0 md:bottom-5 md:left-1/2 md:-translate-x-1/2 z-50 animate-fade-in-up"
-      style={{ maxWidth: '100%' }}
-    >
-      <div className="md:w-[480px] lg:w-[520px] md:mx-auto">
-
-        {/* ═══ Main Player Bar ═══ */}
-        <div
-          className="relative border-t md:border border-black/[0.06] dark:border-white/[0.06] md:rounded-lg overflow-visible"
-          style={{
-            background: 'rgba(255,255,255,0.82)',
-            backdropFilter: 'blur(28px) saturate(150%)',
-            WebkitBackdropFilter: 'blur(28px) saturate(150%)',
-            boxShadow: '0 -2px 20px -4px rgba(0,0,0,0.06), 0 8px 32px -8px rgba(0,0,0,0.12)',
-          }}
-        >
-          {/* Dark mode overlay */}
-          <div
-            className="hidden dark:block absolute inset-0 md:rounded-lg"
-            style={{
-              background: 'rgba(12,15,20,0.85)',
-              backdropFilter: 'blur(28px) saturate(150%)',
-              WebkitBackdropFilter: 'blur(28px) saturate(150%)',
-              boxShadow: '0 -2px 20px -4px rgba(0,0,0,0.3), 0 12px 40px -8px rgba(0,0,0,0.5)',
-            }}
-          />
-
-          {/* ── Content row ── */}
-          <div className="relative flex items-center gap-2 px-3 py-2 md:px-4 md:py-2.5">
-
-            {/* Play/Pause */}
-            <button
-              onClick={onTogglePlayPause}
-              className="w-9 h-9 md:w-9 md:h-9 flex-shrink-0 flex items-center justify-center
-                text-white dark:text-gray-950 rounded-md
-                hover:scale-105 active:scale-95 transition-all duration-150"
-              style={{
-                background: 'linear-gradient(135deg, #E0A82E 0%, #C68A1A 100%)',
-                boxShadow: '0 2px 6px -1px rgba(180, 140, 30, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.2)',
-              }}
-              aria-label={isPlaying ? 'Pause' : 'Play'}
-            >
-              {isPlaying ? (
-                <svg className="w-3.5 h-3.5 md:w-3 md:h-3" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z" />
-                </svg>
-              ) : (
-                <svg className="w-3.5 h-3.5 md:w-3 md:h-3 translate-x-[1px]" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M8 5v14l11-7z" />
-                </svg>
-              )}
+      <div className="recitation-center" id="playback-controls">
+        {panel === 'speed' || panel === 'repeat' ? (
+          <div className="audio-editor audio-choices" role="group" aria-label={panel === 'speed' ? 'Playback speed' : 'Repeat'}>
+            {panel === 'speed' ? speeds.map(value =>
+              <button key={value} aria-pressed={speed === value}
+                onClick={() => {update({speed:value}); closePanel()}}>{value}×</button>
+            ) : ['Off','Whole ayah','Section'].map(mode =>
+              <button key={mode} aria-pressed={mode === repeatMode}
+                disabled={mode === 'Section' && !duration}
+                onClick={() => {
+                  update({repeat:mode !== 'Off'})
+                  if (mode === 'Section') {setSection(range); openPanel('section')}
+                  else {resetRange(); closePanel()}
+                }}>{mode === 'Section' ? section ? 'Edit section' : 'Pick a section' : mode}</button>
+            )}
+          </div>
+        ) : panel === 'section' ? (
+          <div className="audio-editor audio-timeline" role="group" aria-label="Repeat section">
+            <button className="mark-time" aria-label="Set loop start at current time" onClick={() => mark('start')}>
+              Start <b>{timeLabel(range.start,true)}</b>
             </button>
-
-            {/* Ayah info — English surah name + verse number */}
-            <div className="flex-shrink-0 min-w-0">
-              <p className="text-[11px] md:text-xs font-semibold text-gray-800 dark:text-gray-100 font-sans truncate leading-tight">
-                {currentPlayingAyah
-                  ? `${surahName || `Surah ${currentPlayingAyah.surah}`} · ${currentPlayingAyah.ayah}`
-                  : '—'}
-              </p>
-              <p className="text-[9px] md:text-[10px] text-gray-400 dark:text-gray-500 font-sans tabular-nums leading-tight">
-                {formatTime(currentTime)}<span className="opacity-40"> / </span>{formatTime(duration)}
-              </p>
-            </div>
-
-            {/* ── Desktop inline progress scrubber with integrated loop markers ── */}
-            <div
-              className="hidden md:flex flex-1 items-center"
-              onMouseEnter={() => setIsHoveringProgress(true)}
-              onMouseLeave={() => { if (!isScrubbing && !draggingMarker.current) setIsHoveringProgress(false); }}
-            >
-              {renderProgressBar(progressRef, false)}
-            </div>
-
-            {/* ── Right controls ── */}
-            <div className="flex items-center gap-0.5 md:gap-1 flex-shrink-0">
-
-              {/* Speed */}
-              <button
-                onClick={cycleSpeed}
-                className={`h-7 px-2 flex items-center justify-center rounded-md text-[11px] font-bold font-sans tabular-nums transition-all duration-150
-                  ${playbackSpeed !== 1
-                    ? 'bg-accent/12 text-accent'
-                    : 'text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
-                  }`}
-                aria-label="Playback Speed"
-              >
-                {playbackSpeed}×
-              </button>
-
-              {/* Loop toggle */}
-              <button
-                aria-label={loopMode === 'custom' ? 'Loop On' : 'Loop Off'}
-                onClick={() => setLoopMode(prev => prev === 'none' ? 'custom' : 'none')}
-                className={`w-7 h-7 md:w-8 md:h-8 flex items-center justify-center rounded-lg transition-all duration-150 ${
-                  loopMode === 'custom'
-                    ? 'bg-accent/12 text-accent'
-                    : 'text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
-                }`}
-              >
-                <Repeat className={`w-3.5 h-3.5 md:w-4 md:h-4 ${loopMode === 'none' ? 'opacity-40' : ''}`} />
-              </button>
-
-              {/* Close */}
-              <button
-                onClick={onStop}
-                className="w-7 h-7 md:w-8 md:h-8 flex items-center justify-center rounded-lg text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-all duration-150"
-                aria-label="Close Player"
-              >
-                <X className="w-3.5 h-3.5 md:w-4 md:h-4" />
-              </button>
-            </div>
+            <Slider.Root className="audio-track" min={0} max={duration} step={0.05} minStepsBetweenThumbs={6}
+              value={[range.start,range.end]} onValueChange={([start,end]) => {
+                changeRange({start,end})
+                setStartMarked(true)
+                setEndMarked(true)
+              }}>
+              <Slider.Track className="audio-rail">
+                <Slider.Range className="audio-fill"/>
+                <span className="audio-playhead" style={{left:time/duration*100+'%'}}/>
+              </Slider.Track>
+              <Slider.Thumb aria-label="Loop start" aria-valuetext={timeLabel(range.start,true)} className="audio-thumb"/>
+              <Slider.Thumb aria-label="Loop end" aria-valuetext={timeLabel(range.end,true)} className="audio-thumb"/>
+            </Slider.Root>
+            <button className="mark-time" aria-label="Set loop end at current time" onClick={() => mark('end')}>
+              End <b>{timeLabel(range.end,true)}</b>
+            </button>
           </div>
-
-          {/* ── Mobile: full-width progress scrubber with integrated loop markers ── */}
-          <div className="md:hidden relative px-3 pb-2 -mt-0.5">
-            {renderProgressBar(mobileProgressRef, true)}
+        ) : error ? (
+          <p role="status" className="text-sm text-muted-foreground">Audio unavailable. <button className="text-primary font-semibold" onClick={togglePlayback}>Retry</button></p>
+        ) : (
+          <div className="audio-timeline">
+            <span>{timeLabel(timelinePosition,timelineLength < 1)}</span>
+            <Slider.Root className="audio-track" min={0} max={timelineLength || 1} step={0.05} disabled={!duration}
+              value={[timelinePosition]} onValueChange={([v]) => seek(range.start + v)}>
+              <Slider.Track className="audio-rail"><Slider.Range className="audio-fill"/></Slider.Track>
+              <Slider.Thumb aria-label={section ? 'Seek in section' : 'Seek in ayah'}
+                aria-valuetext={timeLabel(timelinePosition,true)} className="audio-thumb"/>
+            </Slider.Root>
+            <span>{duration ? timeLabel(timelineLength,timelineLength < 1) : <span role="status" aria-label="Loading audio">–:––</span>}</span>
           </div>
+        )}
+      </div>
 
-          {/* ── Mobile: loop quick-actions when custom loop is active ── */}
-          {showCustomLoopInputs && (
-            <div className="md:hidden relative px-3 pb-2.5 -mt-1">
-              <div className="flex items-center gap-1.5">
-                {/* Set Start */}
-                <button
-                  type="button"
-                  onClick={() => handleSetStart(currentTime)}
-                  className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold font-sans transition-all active:scale-95 ${
-                    isStartSet
-                      ? 'bg-accent/15 text-accent border border-accent/20'
-                      : 'bg-black/[0.04] dark:bg-white/[0.06] text-gray-500 dark:text-gray-400 border border-black/[0.06] dark:border-white/[0.08]'
-                  }`}
-                  aria-label="Set loop start at current time"
-                >
-                  <span className="w-4 h-4 flex items-center justify-center rounded-full bg-accent text-accent-foreground text-[8px] font-bold flex-shrink-0">S</span>
-                  {isStartSet ? formatTime(customLoop.start) : 'Start'}
-                </button>
-
-                {/* Set End */}
-                <button
-                  type="button"
-                  onClick={() => handleSetEnd(currentTime)}
-                  className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold font-sans transition-all active:scale-95 ${
-                    isEndSet
-                      ? 'bg-orange-500/15 dark:bg-orange-400/12 text-orange-600 dark:text-orange-400 border border-orange-500/20 dark:border-orange-400/15'
-                      : 'bg-black/[0.04] dark:bg-white/[0.06] text-gray-500 dark:text-gray-400 border border-black/[0.06] dark:border-white/[0.08]'
-                  }`}
-                  aria-label="Set loop end at current time"
-                >
-                  <span className="w-4 h-4 flex items-center justify-center rounded-full bg-orange-500 dark:bg-orange-400 text-white dark:text-gray-950 text-[8px] font-bold flex-shrink-0">E</span>
-                  {isEndSet ? formatTime(customLoop.end) : 'End'}
-                </button>
-
-                {/* Reset — only show when at least one marker is set */}
-                {(isStartSet || isEndSet) && (
-                  <button
-                    type="button"
-                    onClick={handleReset}
-                    className="px-2 py-1.5 rounded-lg text-[11px] font-semibold font-sans text-gray-400 dark:text-gray-500 bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.05] dark:border-white/[0.06] transition-all active:scale-95"
-                    aria-label="Reset loop markers"
-                  >
-                    Reset
-                  </button>
-                )}
-
-                {/* Loop range display */}
-                {isStartSet && (
-                  <span className="ml-auto text-[9px] text-gray-400 dark:text-gray-500 font-sans tabular-nums">
-                    {formatTime(customLoop.start)} – {isEndSet ? formatTime(customLoop.end) : formatTime(duration)}
-                  </span>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
+      <div className="recitation-options">
+        {panel === 'section' ? <>
+          <button className="reader-tool text-muted-foreground" aria-label="Reset loop markers" onClick={() => {
+            setStartMarked(false)
+            setEndMarked(false)
+            setSection({start:0,end:duration})
+          }}>Reset</button>
+          <button className="reader-tool bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
+            onClick={closePanel}><Check size={15}/>Done</button>
+        </> : <>
+          <button aria-label={'Playback speed '+speed+'×'} data-setting="speed" aria-expanded={panel === 'speed'}
+            aria-controls="playback-controls" className="reader-tool tabular-nums" onClick={() => openPanel('speed')}>{speed}×</button>
+          <button aria-label={'Repeat · '+repeatMode} data-setting="repeat" data-active={repeat}
+            aria-expanded={panel === 'repeat'} aria-controls="playback-controls"
+            className="reader-tool" onClick={() => openPanel('repeat')}>
+            <Repeat size={16}/><span>{section ? 'Section' : repeat ? 'Ayah' : 'Repeat'}</span>
+          </button>
+        </>}
+        <button className="reader-tool text-muted-foreground" onClick={onStop} aria-label="Close player"><X size={18}/></button>
       </div>
     </div>
-  );
+  </section>
 }

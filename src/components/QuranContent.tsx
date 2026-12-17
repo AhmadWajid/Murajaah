@@ -9,10 +9,8 @@ import { Button } from '@/components/ui/button';
 import { Plus, X, Bookmark } from 'lucide-react';
 import SelectedAyahsModal from './SelectedAyahsModal';
 import { TajweedAyahText } from './TajweedAyahText';
-import { TajweedWord, TAJWEED_COLORS, TOPIC_COLORS, TOPIC_TAILWIND_COLORS, getTajweedTooltip } from '@/lib/tajweedService';
+import { TajweedWord, TAJWEED_COLORS, TOPIC_TAILWIND_COLORS } from '@/lib/tajweedService';
 import { qpcFontLoader } from '@/lib/qpcFontLoader';
-import { createPortal } from 'react-dom';
-import { Tooltip } from 'react-tooltip';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import AyahDetailDrawer from './AyahDetailDrawer';
 
@@ -202,7 +200,7 @@ export default function QuranContent({
   hideWords = false,
   hideWordsDelay = 500,
   wordByWordData = [],
-  showWordByWordTooltip = true,
+  showWordByWordTooltip = false,
   padding = 0,
   readingLayout = 'verse',
   activeAyah = null,
@@ -215,16 +213,8 @@ export default function QuranContent({
 }: QuranContentProps) {
   const [showSelectedAyahsModal, setShowSelectedAyahsModal] = useState(false);
   const isMobile = useIsMobile();
-  const [mounted, setMounted] = useState(false);
-  const [hoveredTajweedWordId15, setHoveredTajweedWordId15] = useState<string | null>(null);
-  const hoverTimeoutRef15 = useRef<NodeJS.Timeout | null>(null);
-
   const [visibleWordIds15, setVisibleWordIds15] = useState<Set<string>>(new Set());
   const wordTimeoutsRef15 = useRef<Map<string, NodeJS.Timeout>>(new Map());
-
-  // Single shared tooltip ID for word translations (react-tooltip v5 best practice
-  // for dynamic content — avoids issues with dynamically registered <Tooltip> components)
-  const WORD_TRANSLATION_TOOLTIP_ID_15 = 'word-translation-tooltip-15';
 
   const [layout15Data, setLayout15Data] = useState<{
     pageLayout: PageLine[];
@@ -234,7 +224,6 @@ export default function QuranContent({
   const [fontLoaded15, setFontLoaded15] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
     return () => {
       wordTimeoutsRef15.current.forEach(timeout => clearTimeout(timeout));
       wordTimeoutsRef15.current.clear();
@@ -293,13 +282,6 @@ export default function QuranContent({
       });
     }
   };
-
-  // Diagnostic log for tooltips
-
-  // Diagnostic log for tooltips
-  useEffect(() => {
-    // 15-line mushaf mode removed; no diagnostics needed
-  }, []);
 
   useEffect(() => {
     // 15-line mushaf mode removed; no data loading needed
@@ -502,8 +484,6 @@ export default function QuranContent({
                               pageNumber={pageNum}
                               hideWords={hideWords}
                               hideWordsDelay={hideWordsDelay}
-                              wordByWordData={wordByWordData}
-                              showWordByWordTooltip={showWordByWordTooltip}
                               disableTajweedColors={false}
                               displayMode="inline"
                             />
@@ -537,7 +517,7 @@ export default function QuranContent({
           })()}
         </div>
         
-        <div className="absolute bottom-4 left-6 right-6 border-t border-accent/10 dark:border-accent/10 pt-2 flex justify-center text-[10px] font-bold text-accent/60 dark:text-accent/50 tracking-widest uppercase">
+        <div className="absolute bottom-4 left-6 right-6 border-t border-accent/10 dark:border-accent/10 pt-2 flex justify-center text-[10px] font-bold text-muted-foreground tracking-widest uppercase">
           Juz' {ayahs[0]?.juz} • Page {pageNum}
         </div>
       </Card>
@@ -648,31 +628,6 @@ export default function QuranContent({
                                                status === 'due-soon' ? 'decoration-accent underline decoration-2 underline-offset-4' :
                                                status === 'upcoming' ? 'decoration-emerald-500 underline decoration-2 underline-offset-4' : '';
 
-                      // Find the translation for this word if available and feature is enabled
-                      let translation = '';
-                      if (showWordByWordTooltip && wordByWordData && Array.isArray(wordByWordData) && wordByWordData.length > 0) {
-                        let match = wordByWordData.find(
-                          (w) => w.surah === wordSurah && w.ayah === wordAyah && w.position === word.word
-                        );
-                        // Fallback matching by relative index in ayah
-                        if (!match) {
-                          const ayahWords = wordByWordData.filter(w => w.surah === wordSurah && w.ayah === wordAyah);
-                          const allPageWordsForAyah = Object.values(wordsByLine)
-                            .flat()
-                            .filter((w: any) => w.surah === wordSurah && w.ayah === wordAyah)
-                            .sort((a: any, b: any) => a.id - b.id);
-                          const wordIndexInAyah = allPageWordsForAyah.findIndex((w: any) => w.id === wordId);
-                          if (wordIndexInAyah !== -1 && ayahWords.length > wordIndexInAyah) {
-                            match = ayahWords[wordIndexInAyah];
-                          }
-                        }
-                        if (match && match.translation) {
-                          translation = match.translation;
-                        }
-                      }
-
-                      const shouldShowTranslationTooltip = true;
-
                       const isWordVisible = visibleWordIds15.has(String(wordId));
 
                       // Function to render the inner word content (with or without Tajweed rules)
@@ -700,19 +655,7 @@ export default function QuranContent({
 
                           sortedRules.forEach((rule, ruleIndex) => {
                             const ruleColor = TOPIC_TAILWIND_COLORS[rule.class] || TAJWEED_COLORS[rule.class] || 'text-gray-600';
-                            const ruleDescription = rule.hukumLabel && rule.ruleLabel
-                              ? [rule.hukumLabel, rule.hukumLabelEn, `— ${rule.ruleLabel}`, rule.ruleLabelEn].filter(Boolean).join('\n')
-                              : getTajweedTooltip(rule.class);
-                            const tooltipId = 'tajweed-tooltip-15line';
                             const ruleStartsWithCombining = rule.text.length > 0 && isCombiningOrTatweel(rule.text[0]);
-
-                            const handleTajweedMouseEnter = () => {
-                              if (hoverTimeoutRef15.current) clearTimeout(hoverTimeoutRef15.current);
-                              setHoveredTajweedWordId15(String(wordId));
-                            };
-                            const handleTajweedMouseLeave = () => {
-                              hoverTimeoutRef15.current = setTimeout(() => setHoveredTajweedWordId15(null), 80);
-                            };
 
                             if (rule.startIndex > lastIndex) {
                               const beforeText = text.slice(lastIndex, rule.startIndex);
@@ -733,12 +676,8 @@ export default function QuranContent({
                                 segments.push(
                                   <span
                                     key={`rule-${wordId}-${ruleIndex}`}
-                                    className={`${ruleColor} cursor-help tajweed-rule`}
-                                    data-tooltip-id={tooltipId}
-                                    data-tooltip-content={ruleDescription}
+                                    className={`${ruleColor}`}
                                     style={{ fontSize: `${arabicFontSize}px` }}
-                                    onMouseEnter={handleTajweedMouseEnter}
-                                    onMouseLeave={handleTajweedMouseLeave}
                                   >
                                     {baseWithMarks}{rule.text}
                                   </span>
@@ -755,12 +694,8 @@ export default function QuranContent({
                                 segments.push(
                                   <span
                                     key={`rule-${wordId}-${ruleIndex}`}
-                                    className={`${ruleColor} cursor-help tajweed-rule`}
-                                    data-tooltip-id={tooltipId}
-                                    data-tooltip-content={ruleDescription}
+                                    className={`${ruleColor}`}
                                     style={{ fontSize: `${arabicFontSize}px` }}
-                                    onMouseEnter={handleTajweedMouseEnter}
-                                    onMouseLeave={handleTajweedMouseLeave}
                                   >
                                     {rule.text}
                                   </span>
@@ -770,12 +705,8 @@ export default function QuranContent({
                               segments.push(
                                 <span
                                   key={`rule-${wordId}-${ruleIndex}`}
-                                  className={`${ruleColor} cursor-help tajweed-rule`}
-                                  data-tooltip-id={tooltipId}
-                                  data-tooltip-content={ruleDescription}
+                                  className={`${ruleColor}`}
                                   style={{ fontSize: `${arabicFontSize}px` }}
-                                  onMouseEnter={handleTajweedMouseEnter}
-                                  onMouseLeave={handleTajweedMouseLeave}
                                 >
                                   {rule.text}
                                 </span>
@@ -814,8 +745,6 @@ export default function QuranContent({
                               handleWordMouseEnter15(String(wordId), wordSurah, wordAyah, word);
                               handleWordMouseLeave15(String(wordId));
                             }}
-                            data-tooltip-id={showWordByWordTooltip && translation && shouldShowTranslationTooltip ? WORD_TRANSLATION_TOOLTIP_ID_15 : undefined}
-                            data-tooltip-content={showWordByWordTooltip && translation && shouldShowTranslationTooltip ? translation : undefined}
                             className={`inline cursor-pointer select-none transition-all duration-200 px-0.5 rounded-sm font-arabic arabic-text uthmanic-hafs ${
                               isActive 
                                 ? 'bg-accent/15 dark:bg-accent/20' 
@@ -847,8 +776,6 @@ export default function QuranContent({
                             e.stopPropagation();
                             onActiveAyahChange?.({ surah: wordSurah, ayah: wordAyah });
                           }}
-                          data-tooltip-id={showWordByWordTooltip && translation && shouldShowTranslationTooltip ? WORD_TRANSLATION_TOOLTIP_ID_15 : undefined}
-                          data-tooltip-content={showWordByWordTooltip && translation && shouldShowTranslationTooltip ? translation : undefined}
                           className={`inline cursor-pointer select-none transition-all duration-200 px-0.5 rounded-sm font-arabic arabic-text uthmanic-hafs ${
                             isActive 
                               ? 'bg-accent/15 dark:bg-accent/20' 
@@ -906,7 +833,7 @@ export default function QuranContent({
   }
 
   return (
-    <main className="min-h-screen bg-[#FDFBF7] dark:bg-[#0B0D0E] translation-loading">
+    <main className="min-h-screen bg-background translation-loading">
       <div className="max-w-7xl mx-auto" style={{ paddingLeft: `${padding}px`, paddingRight: `${padding}px` }}>
 
         {(
@@ -916,7 +843,7 @@ export default function QuranContent({
               <Card className="flex-1 min-h-screen border-0 shadow-none bg-transparent">
                 <div className="p-1 sm:p-4">
                   {/* Page Header — English name | divider | Arabic name ... page number */}
-                  <div className="flex items-center justify-between mb-8 pb-3 border-b border-accent/15 dark:border-accent/10">
+                  <div className="flex items-center justify-between mb-3">
                     <div className="flex items-center gap-3 min-w-0">
                       {pageData?.ayahs && pageData.ayahs.length > 0 && (() => {
                         const uniqueSurahs = Array.from(new Set(pageData.ayahs.map((a: any) => a?.surah?.number).filter(Boolean)));
@@ -925,7 +852,7 @@ export default function QuranContent({
                         return (
                           <>
                             {englishNames.length > 0 && (
-                              <span className="text-sm font-semibold text-accent/70 font-serif-header tracking-wide truncate">
+                              <span className="text-sm font-semibold text-primary font-serif-header tracking-wide truncate">
                                 {englishNames.join(' • ')}
                               </span>
                             )}
@@ -950,27 +877,26 @@ export default function QuranContent({
                               ? 'text-accent hover:bg-accent/10'
                               : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
                           }`}
-                          title={isPageBookmarked ? 'Remove bookmark' : 'Bookmark this page'}
                           aria-label={isPageBookmarked ? 'Remove bookmark' : 'Bookmark this page'}
                         >
                           <Bookmark className={`h-3.5 w-3.5 ${isPageBookmarked ? 'fill-accent' : ''}`} />
                         </button>
                       )}
-                      <span className="text-xs font-semibold text-accent/60 dark:text-accent/50 tracking-wide font-sans">
+                      <span className="text-xs font-semibold text-muted-foreground tracking-wide font-sans">
                         Page {currentPage}
                       </span>
                     </div>
                   </div>
 
                   {/* Current Page Content */}
-                  <div className="space-y-8">
+                  <div className="space-y-4">
                     {pageData?.ayahs ? (
                       pageData.ayahs.map((ayah: any, index: number) => {
                         const surahNumber = ayah.surah?.number || pageData?.surah || 1;
                         const ayahNumber = ayah.numberInSurah;
                         
                         return (
-                          <div key={ayah.number}>
+                          <div data-verse key={ayah.number}>
                             <AyahCard
                               ayah={ayah}
                               index={index}
@@ -1036,7 +962,7 @@ export default function QuranContent({
                 <Card className="flex-1 min-h-screen border-0 shadow-none bg-transparent">
                   <div className="p-1 sm:p-4">
                     {/* Page Header — English name | divider | Arabic name ... page number */}
-                    <div className="flex items-center justify-between mb-8 pb-3 border-b border-accent/15 dark:border-accent/10">
+                    <div className="flex items-center justify-between mb-3">
                       <div className="flex items-center gap-3 min-w-0">
                         {previousPageData?.ayahs && previousPageData.ayahs.length > 0 && (() => {
                           const uniqueSurahs = Array.from(new Set(previousPageData.ayahs.map((a: any) => a?.surah?.number).filter(Boolean)));
@@ -1045,7 +971,7 @@ export default function QuranContent({
                           return (
                             <>
                               {englishNames.length > 0 && (
-                                <span className="text-sm font-semibold text-accent/70 font-serif-header tracking-wide truncate">
+                                <span className="text-sm font-semibold text-primary font-serif-header tracking-wide truncate">
                                   {englishNames.join(' • ')}
                                 </span>
                               )}
@@ -1061,13 +987,13 @@ export default function QuranContent({
                           );
                         })()}
                       </div>
-                      <span className="text-xs font-semibold text-accent/60 dark:text-accent/50 tracking-wide font-sans flex-shrink-0">
+                      <span className="text-xs font-semibold text-muted-foreground tracking-wide font-sans flex-shrink-0">
                         Page {previousPageData?.number || (currentPage % 2 === 1 ? currentPage + 1 : currentPage - 1)}
                       </span>
                     </div>
 
                     {/* Previous Page Content */}
-                    <div className="space-y-8">
+                    <div className="space-y-4">
                       {previousPageData?.ayahs ? (
                         previousPageData.ayahs.map((ayah: any, index: number) => {
                           const surahNumber = ayah.surah?.number || previousPageData?.surah || 1;
@@ -1144,12 +1070,10 @@ export default function QuranContent({
               )}
             </div>
           ) : (
-            <div className="max-w-3xl mx-auto py-2 sm:py-6 relative pr-4 lg:pr-8">
-              {/* Vertical timeline line on the right side, acting as a book margin guideline */}
-              <div className="hidden lg:block absolute right-0 top-0 bottom-0 w-0.5 bg-gradient-to-b from-accent/25 via-accent/5 to-transparent pointer-events-none" />
-              <div className="p-1 sm:p-4">
+            <div className="max-w-[880px] mx-auto py-4 sm:py-6">
+              <div>
                 {/* Page Header — English name | divider | Arabic name ... page number */}
-                <div className="flex items-center justify-between mb-8 pb-3 border-b border-accent/15 dark:border-accent/10">
+                <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-3 min-w-0">
                     {pageData?.ayahs && pageData.ayahs.length > 0 && (() => {
                       const uniqueSurahs = Array.from(new Set(pageData.ayahs.map((a: any) => a?.surah?.number).filter(Boolean)));
@@ -1158,7 +1082,7 @@ export default function QuranContent({
                       return (
                         <>
                           {englishNames.length > 0 && (
-                            <span className="text-sm font-semibold text-accent/70 font-serif-header tracking-wide truncate">
+                            <span className="text-sm font-semibold text-primary font-serif-header tracking-wide truncate">
                               {englishNames.join(' • ')}
                             </span>
                           )}
@@ -1183,27 +1107,26 @@ export default function QuranContent({
                             ? 'text-accent hover:bg-accent/10'
                             : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
                         }`}
-                        title={isPageBookmarked ? 'Remove bookmark' : 'Bookmark this page'}
                         aria-label={isPageBookmarked ? 'Remove bookmark' : 'Bookmark this page'}
                       >
                         <Bookmark className={`h-3.5 w-3.5 ${isPageBookmarked ? 'fill-accent' : ''}`} />
                       </button>
                     )}
-                    <span className="text-xs font-semibold text-accent/60 dark:text-accent/50 tracking-wide font-sans">
+                    <span className="text-xs font-semibold text-muted-foreground tracking-wide font-sans">
                       {pageData?.number ? `Page ${pageData.number}` : ''}
                     </span>
                   </div>
                 </div>
 
                 {/* Single Page Content */}
-                <div className="space-y-8">
+                <div className="space-y-4">
                   {pageData?.ayahs ? (
                     pageData.ayahs.map((ayah: any, index: number) => {
                       const surahNumber = ayah.surah?.number || pageData?.surah || 1;
                       const ayahNumber = ayah.numberInSurah;
                       
                       return (
-                        <div key={ayah.number}>
+                        <div data-verse key={ayah.number}>
                           <AyahCard
                             ayah={ayah}
                             index={index}
@@ -1273,7 +1196,7 @@ export default function QuranContent({
             <button
               onClick={() => setShowSelectedAyahsModal(true)}
               className="flex items-center gap-1.5 pl-3 pr-2 h-8 rounded-full hover:bg-accent/8 transition-colors group"
-              title="View selected verses"
+              aria-label="View selected verses"
             >
               <span className="w-5 h-5 rounded-full bg-accent text-accent-foreground text-[10px] font-extrabold flex items-center justify-center flex-shrink-0">
                 {selectedAyahs.size}
@@ -1289,7 +1212,7 @@ export default function QuranContent({
             <button
               onClick={onAddRevision}
               className="h-8 px-3 rounded-full text-[11px] font-bold font-sans bg-primary text-primary-foreground hover:bg-primary/90 transition-colors whitespace-nowrap"
-              title="Add selected verses for review"
+              aria-label="Add selected verses for review"
             >
               Add Review
             </button>
@@ -1298,7 +1221,7 @@ export default function QuranContent({
             <button
               onClick={() => onClearSelectedAyahs?.()}
               className="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-red-500 dark:text-gray-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-all"
-              title="Clear selection"
+              aria-label="Clear selection"
             >
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
@@ -1321,117 +1244,7 @@ export default function QuranContent({
           onClearAll={onClearSelectedAyahs || (() => {})}
         />
 
-        {/* Sliding detail drawer for active verse in Mushaf modes */}
-        <AyahDetailDrawer
-          isOpen={false}
-          onClose={() => onActiveAyahChange?.(null)}
-          ayah={activeAyahData}
-          pageData={pageData?.ayahs?.includes(activeAyahData) ? pageData : previousPageData}
-          isMemorization={activeAyahData ? isAyahInMemorization(activeAyahData.surah?.number || pageData?.surah || activeAyah?.surah || 1, activeAyah?.ayah || 1) : false}
-          status={activeAyahData ? getMemorizationStatus(activeAyahData.surah?.number || pageData?.surah || activeAyah?.surah || 1, activeAyah?.ayah || 1) : null}
-          showTranslation={true}
-          memorizationItems={memorizationItems}
-          onPlayAudio={onPlayAudio}
-          onQuickReview={onQuickReview}
-          onToggleReviewDropdown={onToggleReviewDropdown}
-          openReviewDropdown={openReviewDropdown}
-          onReviewComplete={onReviewComplete}
-          reviewsOnPage={reviewsOnPage}
-          fontSize={fontSize}
-          arabicFontSize={arabicFontSize}
-          translationFontSize={translationFontSize}
-          fontTargetArabic={fontTargetArabic}
-          mistakes={mistakes}
-          onToggleMistake={onToggleMistake}
-          hideMistakes={hideMistakes}
-          onRevealMistake={onRevealMistake}
-          revealedMistakes={revealedMistakes}
-          hideWords={hideWords}
-          hideWordsDelay={hideWordsDelay}
-          wordByWordData={wordByWordData}
-          showWordByWordTooltip={showWordByWordTooltip}
-          layoutMode={layoutMode}
-        />
-
-        {/* 15-line Mushaf Tooltips Portal */}
-        {mounted && typeof document !== 'undefined' && createPortal(
-          <>
-            <Tooltip
-              id="tajweed-tooltip-15line"
-              style={{
-                backgroundColor: '#1f2937', // bg-gray-800
-                color: '#fff',
-                borderRadius: '0.375rem',
-                padding: '0.25rem 0.5rem',
-                fontSize: '0.875rem', // text-sm
-                zIndex: 9999,
-                boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)',
-              }}
-            />
-            {/* Single shared tooltip for word translations — content comes from
-                data-tooltip-content on each word span */}
-            <Tooltip
-              id={WORD_TRANSLATION_TOOLTIP_ID_15}
-              style={{
-                backgroundColor: '#111827',
-                color: '#fff',
-                borderRadius: '0.375rem',
-                padding: '0.25rem 0.5rem',
-                fontSize: '0.75rem',
-                zIndex: 9999,
-                boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)',
-              }}
-            />
-          </>,
-          document.body
-        )}
       </div>
     </main>
   );
 }
-
-// Helper functions for 15-line layout tooltips
-function isColorLight(hex: string): boolean {
-  hex = hex.replace('#', '');
-  if (hex.length === 3) {
-    hex = hex.split('').map(x => x + x).join('');
-  }
-  const r = parseInt(hex.substring(0, 2), 16);
-  const g = parseInt(hex.substring(2, 4), 16);
-  const b = parseInt(hex.substring(4, 6), 16);
-  const brightness = (r * 299 + g * 587 + b * 114) / 1000;
-  return brightness > 180;
-}
-
-const ruleColorMap: Record<string, string> = {
-  // New topic-based system (quranpedia engine — 7 topics)
-  'tafkheem-tarqeeq': '#c2410c',
-  'letter-relations': '#7e22ce',
-  'noon-tanween': '#0369a1',
-  'meem-sakinah': '#0f766e',
-  mushaddadatan: '#a16207',
-  madd: '#be123c',
-  qalqalah: '#15803d',
-  // Old rule-class system (backward compatibility)
-  ham_wasl: '#ef4444',
-  laam_shamsiyah: '#f59e42',
-  madda_normal: '#22c55e',
-  madda_permissible: '#22c55e',
-  madda_necessary: '#16a34a',
-  slnt: '#6b7280',
-  ghunnah: '#6366f1',
-  qalaqah: '#f97316',
-  ikhafa: '#a78bfa',
-  madda_obligatory_mottasel: '#16a34a',
-  madda_obligatory_monfasel: '#16a34a',
-  iqlab: '#14b8a6',
-  izhar: '#3b82f6',
-  idgham_ghunnah: '#2563eb',
-  idgham_wo_ghunnah: '#3b82f6',
-  ikhafa_shafawi: '#a78bfa',
-  idgham_shafawi: '#2563eb',
-  izhar_shafawi: '#3b82f6',
-  madd_al_tamkeen: '#22c55e',
-  tafkheem: '#ef4444',
-  tarqeeq: '#60a5fa',
-}; 

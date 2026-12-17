@@ -163,10 +163,9 @@
 
 /* Force container elements to not overflow on mobile */
 @media screen and (max-width: 640px) {
-  /* Ensure all containers respect mobile boundaries */
+  /* Preserve local scrolling for RTL word lists. */
   div[dir="rtl"] {
     max-width: 100% !important;
-    overflow: visible !important;
     box-sizing: border-box !important;
   }
   
@@ -830,4 +829,251 @@ input[type="number"] {
    invisible ::after overlay widens the hover target without shifting glyphs. */
 .tajweed-rule {
   position: relative;
+}
+
+/* Reader and shared navigation */
+:root:not(.dark) {
+  --background: #f6f8f6;
+  --foreground: #192e2a;
+  --primary: #116451;
+  --secondary: #e7f3ed;
+  --secondary-foreground: #154f43;
+  --muted: #eff3f1;
+  --muted-foreground: #556760;
+  --accent: #126e5a;
+  --accent-foreground: #172f29;
+  --ring: #16745d;
+  --border: #dfe7e2;
+  --input: #d5dfd9;
+}
+@layer components {
+  .reader-tool {
+    display:flex; align-items:center; justify-content:center; gap:7px; height:38px;
+    padding:0 10px; font-weight:550; font-size:13px; border-radius:8px;
+  }
+}
+button:not(:disabled) { cursor:pointer }
+.reader-tool:hover, .reader-pager button:hover:not(:disabled) { background:var(--secondary); color:var(--primary) }
+.reader-toolbar, .reader-layout {
+  max-width:1480px; margin:auto; display:flex; align-items:flex-start;
+}
+.reading-surface { --index-width:310px; --player-height:0px }
+.reader-toolbar { position:relative; padding:9px 24px; gap:20px; align-items:center }
+.reader-tools, .reader-pager, .reader-pager button { display:flex; align-items:center; justify-content:center }
+.reader-tools { margin-left:auto; gap:2px }
+.reader-pager { gap:4px; flex-shrink:0; border:1px solid var(--border); border-radius:10px }
+.reader-pager button { width:34px; height:36px; border-radius:9px }
+.reader-pager button:disabled { opacity:.35 }
+.reader-sidebar {
+  width:var(--index-width, 310px); flex-shrink:0; flex-direction:column; padding:22px 18px 12px 24px;
+  position:sticky; top:calc(122px + var(--player-height)); height:calc(100dvh - 122px - var(--player-height)); border-right:1px solid var(--border);
+  background:var(--card);
+}
+.index-row { display:flex; align-items:center; width:100%; gap:4px; padding:5px 4px 5px 9px; min-height:48px; font-size:13px; font-weight:550; border-radius:9px }
+.index-row:hover, .index-row[data-cursor=true] { background:var(--muted) }
+.index-row[aria-current=true] { background:var(--secondary); color:var(--primary) }
+.index-number { display:grid; place-items:center; height:30px; width:30px; border-radius:9px; background:var(--muted); color:var(--muted-foreground); font-size:12px; font-weight:550; flex-shrink:0 }
+.index-row[aria-current=true] .index-number { background:var(--primary); color:var(--primary-foreground) }
+[data-verse], [id^=ayah-] { scroll-margin-top:calc(144px + var(--player-height)) }
+@keyframes verse-focus { from {background:var(--secondary)} to {background:transparent} }
+.verse-target { animation:verse-focus 2s ease-out }
+@media(max-width: 1023px) {
+  .reader-toolbar { padding:7px 12px; gap:10px }
+}
+@media(max-width: 740px) {
+  .reader-toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px; padding:4px 10px }
+  .reader-tools { grid-column:1/-1; width:100%; justify-content:space-between }
+  .reader-tools .reader-tool { gap:5px; padding:0 6px; font-size:12px }
+  .reader-tools .reader-tool span { display:inline }
+  .reader-pager { gap:1px; border:none }
+  .reader-pager button { width:30px }
+  .reader-toolbar > div:first-child .reader-tool { padding:0 4px; gap:5px }
+  [data-verse], [id^=ayah-] { scroll-margin-top:calc(158px + var(--player-height)) }
+}
+@media(max-width:374px) {
+  .reader-tools .reader-tool span {display:none}
+}
+.chapter-heading { margin: 12px 0 20px; padding:18px 12px; border-block:1px solid var(--border) }
+.chapter-heading h2 {font-family:Georgia,serif; font-size:25px}
+.reading-surface .ayah-actions-toolbar { opacity:1; pointer-events:auto }
+.reading-surface .arabic-text {letter-spacing:normal!important;line-height:2!important;word-spacing:.09em!important}
+.reading-surface .translation-text { color:var(--muted-foreground); line-height:1.65!important }
+.reading-surface .arabic-text span {overflow-wrap:normal!important;word-break:normal!important}
+
+/* WebKit clips joined inline runs at both outer edges of the word, even
+   with overflow visible. Paint just the overhanging ink (e.g. pause signs)
+   from the intact word. Empty alternative text keeps it out of speech. */
+[data-ink] { white-space: nowrap }
+@supports (-webkit-nbsp-mode: space) {
+  [data-ink] { position: relative }
+  [data-ink]::before, [data-ink]::after {
+    content: attr(data-ink) / "";
+    position: absolute;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  [data-ink]::before {
+    right: 0;
+    color: var(--ink-first);
+    clip-path: inset(-1.5em -1.5em -1.5em 100%);
+  }
+  [data-ink]::after {
+    left: 0;
+    color: var(--ink-last);
+    clip-path: inset(-1.5em 100% -1.5em -1.5em);
+  }
+}
+
+.reader-word { white-space:nowrap !important; border-radius:4px; cursor:pointer }
+.reader-word:hover, .reader-word:focus-visible { background:var(--secondary) }
+@media(max-width:360px) {
+  header nav[aria-label="Main"] a { padding-inline:5px }
+  header > div:first-child { padding-inline:7px; gap:3px }
+  header > div:first-child .reader-tool { padding-inline:6px }
+}
+
+/* The toolbar stays usable while a single quick setting is open. */
+.reader-tools .reader-tool[aria-expanded="true"], .ayah-actions-toolbar .reader-tool[aria-expanded="true"] { background:var(--secondary); color:var(--primary) }
+.reader-tool[data-tool=mistakes] {color:var(--warning)}
+.reader-options {
+  position:absolute; top:calc(100% + 12px + var(--player-height)); right:0; z-index:1;
+  width:min(370px, calc(100vw - 20px)); max-height:min(565px, calc(100dvh - 155px - var(--player-height)));
+  box-shadow:0 14px 38px rgb(16 45 37 / 11%),0 2px 6px rgb(16 45 37 / 4%);
+}
+.reader-options > :first-child {flex-shrink:0}
+.reader-tool:focus-visible, .reader-options :focus-visible { outline:2px solid var(--ring); outline-offset:1px }
+.reader-options input[type=search]:focus-visible {outline:none}
+.ayah-controls {container-type:inline-size}
+.ayah-actions-toolbar {margin-left:auto}
+.ayah-actions-toolbar .reader-tool {padding:0 9px; gap:6px; min-width:36px}
+@container (max-width: 605px) {
+  .ayah-actions-toolbar .reader-tool span { display:none }
+  .ayah-actions-toolbar .reader-tool {padding:0 4px}
+}
+@container (min-width: 312px) and (max-width: 605px) {
+  .ayah-actions-toolbar .study-action span { display:inline; font-size:12px }
+  .ayah-actions-toolbar .study-action svg { display:none }
+}
+@container (max-width: 270px) {
+  .ayah-actions-toolbar {flex-wrap:wrap; justify-content:flex-end}
+}
+.ayah-actions-toolbar .practice-action {color:var(--primary);transition:background-color .15s ease}
+@container (max-width: 680px) {
+  .ayah-actions-toolbar .reader-tool:not(.study-action) span {display:none}
+  .ayah-actions-toolbar .reader-tool {padding:0 5px}
+}
+@container (max-width: 400px) {
+  .ayah-actions-toolbar .study-action:not(.practice-action) span {display:none}
+  .ayah-actions-toolbar .study-action:not(.practice-action) svg {display:block}
+  .ayah-actions-toolbar .practice-action span {display:inline;font-size:12px}
+  .ayah-actions-toolbar .practice-action svg {display:none}
+  .ayah-actions-toolbar {flex-wrap:wrap;justify-content:flex-end}
+  .ayah-actions-toolbar .reader-tool {min-width:34px;padding:0 3px}
+}
+@media (max-width: 990px) and (min-width:741px) {
+  .reader-tools .reader-tool span {display:none}
+}
+@media (max-width: 740px) {
+  .reader-options {top:calc(100% + 7px + var(--player-height)); max-height:min(63dvh, calc(100dvh - 168px - var(--player-height)))}
+  .reader-tools:has([data-tool=mistakes]) [data-tool=mistakes] span {display:none}
+}
+@media (max-width: 430px) {
+  .reader-tools:has([data-tool=mistakes]) .reader-tool span { display:none }
+}
+
+/* Use the existing index column for controls without reflowing the verse. */
+@media (min-width: 1024px) {
+  .reader-toolbar[data-docked=true] .reader-tools { position:static }
+  .reader-toolbar[data-docked=true] .reader-options {
+    top:calc(100% + 1px + var(--player-height)); left:0; right:auto; width:var(--index-width);
+    height:calc(100dvh - 122px - var(--player-height)); max-height:none; border-radius:0; box-shadow:none;
+    border-width:0 1px 0 0; padding-top:8px;
+  }
+  .reading-surface:has(.reader-options) .reader-sidebar {visibility:hidden}
+}
+
+/* The sticky header grows in flow. Browser scroll anchoring would otherwise
+   keep the card at its old screen position, beneath the newly opened tools. */
+.reading-surface { overflow-anchor: none }
+
+.recitation {background:color-mix(in srgb, var(--secondary) 38%, var(--card))}
+.recitation-row {
+  width:100%; max-width:1480px; margin:auto; padding:8px 24px;
+  display:grid; align-items:center; gap:16px;
+  grid-template-columns:auto 158px minmax(0,1fr) auto;
+}
+.audio-transport, .recitation-options {display:flex; align-items:center; gap:4px}
+.transport-step {
+  display:grid; place-items:center; height:38px; width:34px; border-radius:10px; color:var(--muted-foreground);
+}
+.transport-step:enabled:hover, .mark-time:hover { color:var(--primary); background:var(--secondary) }
+.recitation button:disabled {opacity:.35}
+.recitation-info {min-width:0}
+.recitation-info > span:last-child {margin-top:1px}
+.recitation-center, .audio-timeline, .audio-choices {
+  width:100%; min-width:0; display:flex; align-items:center; justify-content:center;
+  font-size:12px; color:var(--muted-foreground); font-variant-numeric:tabular-nums;
+}
+.recitation-center {height: 40px}
+.audio-timeline {gap:10px; max-width:740px}
+.audio-timeline > :first-child, .audio-timeline > :last-child {
+  width:48px; text-align:center; flex-shrink:0;
+}
+.audio-track {
+  position:relative; display:flex; align-items:center; height:34px; flex:1;
+  touch-action:none; user-select:none; cursor:pointer;
+}
+.audio-track[data-disabled] {opacity:.6; cursor:wait}
+.audio-rail {position:relative; flex:1; background:var(--input); height:4px; border-radius:8px}
+.audio-fill {position:absolute; height:100%; background:var(--primary); border-radius:8px}
+.audio-thumb {
+  display:block; width:14px; height:14px; background:var(--card); border:3px solid var(--primary);
+  border-radius:50%; cursor:grab; box-shadow:0 1px 4px #18322722;
+}
+.audio-editor .audio-thumb {width:17px; height:17px}
+.audio-thumb:active {cursor:grabbing}
+.audio-thumb::before {content:""; position:absolute; inset:-8px}
+.audio-playhead {position:absolute; top:50%; width:2px; height:14px; border-radius:3px; background:var(--foreground); transform:translate(-50%,-50%); pointer-events:none}
+.recitation-options {display:grid; grid-template-columns:56px 86px 36px}
+.recitation .reader-tool {font-size:13px; height:36px; gap:5px; padding:0 5px; white-space:nowrap}
+.recitation .reader-tool[data-active=true] {color:var(--primary); background:var(--secondary)}
+.recitation .reader-tool[aria-expanded=true] {color:var(--primary); background:var(--secondary); box-shadow:0 0 0 1px var(--primary) inset}
+.audio-choices {
+  width:fit-content; max-width:100%; gap:2px; padding:3px; background:var(--card);
+  border:1px solid var(--border); border-radius:11px;
+}
+.audio-choices button {
+  flex:1 1 auto; min-width:0; white-space:nowrap; padding:0 clamp(7px,1vw,16px);
+  height:30px; font-weight:550; border-radius:7px; font-size:13px;
+}
+.audio-choices button:hover {background:var(--muted)}
+.audio-choices button[aria-pressed=true] {color:var(--primary); background:var(--secondary)}
+.mark-time {font-size:11px; border-radius:7px; line-height:16px; padding-block:2px}
+.mark-time b {display:block; font-size:12px; font-weight:600; color:var(--foreground)}
+.recitation :focus-visible {outline:2px solid var(--ring); outline-offset:2px}
+@media (max-width:899px) {
+  .recitation-row {padding:6px 12px 2px; grid-template-columns:auto minmax(0,1fr) auto; gap:2px 10px}
+  .recitation-center {grid-row:2; grid-column:1/-1}
+}
+@media (max-width:540px) {
+  .recitation-row {padding-inline:8px; column-gap:6px}
+  .recitation-options {gap:1px; grid-template-columns:48px 58px 32px}
+  .recitation-options > :nth-child(2) svg {display:none}
+  .audio-transport {gap:0}
+  .recitation .reader-tool {font-size:12px; gap:3px; padding-inline:3px}
+  .transport-step {width:32px}
+  .audio-choices {width:100%; max-width:340px}
+  .audio-choices button {font-size:12px; padding:0 4px}
+  .audio-timeline {gap:6px}
+}
+@media (max-width:370px) {
+  .recitation-options {grid-template-columns:41px 40px 30px}
+  .recitation-options .reader-tool[data-active] span {display:none}
+  .recitation-options .reader-tool[data-active] svg {display:block}
+  .recitation-info > span {font-size:12px}
+}
+@media (max-height:500px) {
+  .reading-surface header:has(.recitation) {top:-56px}
+  .reader-options {max-height:calc(100dvh - 114px - var(--player-height))}
 }
