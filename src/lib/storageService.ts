@@ -4,6 +4,7 @@
  * Reads refresh the device cache, and offline writes are retried automatically.
  */
 
+import type { ReadingLayout } from './readerPage';
 import { normalizeAuthUser, type AuthUser } from './authUser';
 import { MemorizationItem } from './spacedRepetition';
 import { REVIEW_SETTINGS_EVENT } from './reviewAlgorithms';
@@ -238,6 +239,33 @@ async function readSetting<T>(
 
 export async function addMemorizationItem(item: MemorizationItem): Promise<void> {
   await mutateSyncedData(() => localStorageService.addMemorizationItem(item));
+}
+
+// Check inside the sync lock so another tab cannot replace a scheduled passage on add.
+export async function addNewReviews(items: MemorizationItem[]): Promise<void> {
+  await mutateSyncedData(() => {
+    const data = localStorageService.loadMemorizationData();
+    const ids = new Set(data.items.map(item => item.id));
+    for (const item of items) {
+      if (ids.has(item.id)) throw new Error('Passage already scheduled');
+      ids.add(item.id);
+    }
+    localStorageService.saveMemorizationData({
+      ...data, items: [...data.items, ...items], lastSync: new Date().toISOString(),
+    });
+  });
+}
+
+export async function replaceReviewRange(previousId: string, item: MemorizationItem): Promise<void> {
+  await mutateSyncedData(() => {
+    const data = localStorageService.loadMemorizationData();
+    const index = data.items.findIndex(entry => entry.id === previousId);
+    if (index < 0 || data.items.some(entry => entry.id === item.id)) {
+      throw new Error('Review missing or target already scheduled');
+    }
+    data.items[index] = item;
+    localStorageService.saveMemorizationData({ ...data, lastSync: new Date().toISOString() });
+  });
 }
 
 export async function updateMemorizationItem(item: MemorizationItem): Promise<void> {
@@ -612,20 +640,13 @@ export async function saveReviewSettings(settings: any): Promise<void> {
 // READING LAYOUT & HIDE WORDS (syncable)
 // =============================================
 
-export async function loadReadingLayout(): Promise<string | null> {
-  if (await isAuthenticated()) {
-    try {
-      const s = await fetchSettings();
-      return s?.readingLayout ?? 'verse';
-    } catch {
-      return null;
-    }
-  }
-  if (typeof window === 'undefined') return null;
-  return localStorage.getItem('quran-reading-layout');
+export async function loadReadingLayout(): Promise<ReadingLayout> {
+  const settings = await isAuthenticated() ? await fetchSettings() : null;
+  const saved = settings?.readingLayout ?? (typeof window !== 'undefined' && localStorage.getItem('quran-reading-layout'));
+  return saved === 'continuous' ? 'continuous' : 'verse';
 }
 
-export async function saveReadingLayout(layout: string): Promise<void> {
+export async function saveReadingLayout(layout: ReadingLayout): Promise<void> {
   if (typeof window !== 'undefined') {
     localStorage.setItem('quran-reading-layout', layout);
   }

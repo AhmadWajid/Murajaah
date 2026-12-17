@@ -1,6 +1,9 @@
 'use client';
 
 import { useState, useEffect, Fragment, useRef } from 'react';
+import ContinuousReader from './ContinuousReader';
+import type { ReadingLayout } from '@/lib/readerPage';
+import LoadingPlaceholder from './LoadingPlaceholder';
 import AyahCard from './AyahCard';
 import { MistakeData } from '@/lib/storageService';
 import { Card } from '@/components/ui/card';
@@ -123,7 +126,7 @@ const SurahHeaderWing = ({ className, reverse = false }: { className?: string; r
   </svg>
 );
 
-interface QuranContentProps {
+export interface QuranContentProps {
   loading: boolean;
   pageData: any;
   previousPageData: any;
@@ -157,7 +160,10 @@ interface QuranContentProps {
   wordByWordData: any[];
   showWordByWordTooltip: boolean;
   padding?: number;
-  readingLayout?: 'verse';
+  readingLayout?: ReadingLayout;
+  studyOpen: boolean;
+  onStudyChange: (open: boolean) => void;
+  onNavigateToAyah: (surah: number, ayah: number) => void;
   activeAyah?: { surah: number; ayah: number } | null;
   onActiveAyahChange?: (ayah: { surah: number; ayah: number } | null) => void;
   playingAyah?: { surah: number; ayah: number } | null;
@@ -167,50 +173,51 @@ interface QuranContentProps {
   onToggleAyahBookmark?: (surah: number, ayah: number) => void;
 }
 
-export default function QuranContent({
-  loading,
-  pageData,
-  previousPageData,
-  layoutMode,
-  currentPage,
-  showTranslation,
-  memorizationItems,
-  highlightedRange,
-  selectedAyahs,
-  openReviewDropdown,
-  onAyahClick,
-  onPlayAudio,
-  onQuickReview,
-  onToggleReviewDropdown,
-  onAddRevision,
-  onRemoveAyah,
-  onClearSelectedAyahs,
-  onReviewComplete,
-  reviewsOnPage,
-  fontSize = 24,
-  arabicFontSize = 24,
-  translationFontSize = 20,
-  fontTargetArabic = false,
+export default function QuranContent(props: QuranContentProps) {
+  const {
+    loading,
+    pageData,
+    previousPageData,
+    layoutMode,
+    currentPage,
+    showTranslation,
+    memorizationItems,
+    highlightedRange,
+    selectedAyahs,
+    openReviewDropdown,
+    onAyahClick,
+    onPlayAudio,
+    onQuickReview,
+    onToggleReviewDropdown,
+    onAddRevision,
+    onRemoveAyah,
+    onClearSelectedAyahs,
+    onReviewComplete,
+    reviewsOnPage,
+    fontSize = 24,
+    arabicFontSize = 24,
+    translationFontSize = 20,
+    fontTargetArabic = false,
 
-  mistakes = {},
-  onToggleMistake,
-  hideMistakes = false,
-  onRevealMistake,
-  revealedMistakes = new Set(),
-  hideWords = false,
-  hideWordsDelay = 500,
-  wordByWordData = [],
-  showWordByWordTooltip = false,
-  padding = 0,
-  readingLayout = 'verse',
-  activeAyah = null,
-  onActiveAyahChange,
-  playingAyah = null,
-  isPageBookmarked = false,
-  onTogglePageBookmark,
-  isAyahBookmarked,
-  onToggleAyahBookmark,
-}: QuranContentProps) {
+    mistakes = {},
+    onToggleMistake,
+    hideMistakes = false,
+    onRevealMistake,
+    revealedMistakes = new Set(),
+    hideWords = false,
+    hideWordsDelay = 500,
+    wordByWordData = [],
+    showWordByWordTooltip = false,
+    padding = 0,
+    readingLayout = 'verse',
+    activeAyah = null,
+    onActiveAyahChange,
+    playingAyah = null,
+    isPageBookmarked = false,
+    onTogglePageBookmark,
+    isAyahBookmarked,
+    onToggleAyahBookmark,
+  } = props;
   const [showSelectedAyahsModal, setShowSelectedAyahsModal] = useState(false);
   const isMobile = useIsMobile();
   const [visibleWordIds15, setVisibleWordIds15] = useState<Set<string>>(new Set());
@@ -570,7 +577,7 @@ export default function QuranContent({
         {/* 15 Lines Layout Container */}
         {loading15 ? (
           <div className="flex-1 flex flex-col items-center justify-center min-h-[50vh]">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-accent mx-auto"></div>
+            <LoadingPlaceholder view="reader"/>
             <p className="mt-4 text-sm text-accent/70 dark:text-accent/70 font-semibold font-sans">Formatting 15-line Quran page...</p>
           </div>
         ) : (
@@ -810,33 +817,12 @@ export default function QuranContent({
     );
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen translation-loading">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-4 border-gray-200 border-t-blue-600 mx-auto mb-6"></div>
-          <p className="text-gray-700 dark:text-gray-300 text-lg font-medium">Loading Quran pages...</p>
-          <p className="text-gray-500 dark:text-gray-400 text-sm mt-2">Please wait while we prepare your reading</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!pageData) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <p className="text-gray-700 dark:text-gray-300 text-lg font-medium">No page data available</p>
-        </div>
-      </div>
-    );
-  }
+  if (loading || !pageData) return <LoadingPlaceholder view="reader"/>;
 
   return (
-    <main className="min-h-screen bg-background translation-loading">
-      <div className="max-w-7xl mx-auto" style={{ paddingLeft: `${padding}px`, paddingRight: `${padding}px` }}>
-
-        {(
+    <main className={readingLayout === 'continuous' ? 'bg-card' : 'min-h-screen bg-background'}>
+      <div className="max-w-7xl mx-auto" style={{paddingInline: readingLayout === 'verse' ? padding : 0}}>
+        {readingLayout === 'continuous' ? <ContinuousReader key={currentPage} {...props}/> : (
           layoutMode === 'spread' ? (
             <div className={`flex gap-2 sm:gap-6 p-2 sm:p-6 ${currentPage % 2 === 1 ? 'flex-row-reverse' : ''}`}>
               {/* Current Page — right if odd, left if even (like a real mushaf) */}

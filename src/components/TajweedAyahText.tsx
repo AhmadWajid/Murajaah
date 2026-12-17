@@ -6,6 +6,7 @@ import { useTajweedFocus } from './TajweedFocus'
 import { getTajweedWords, type TajweedWord } from '@/lib/tajweedService'
 
 interface TajweedAyahTextProps {
+  endMarker?: React.ReactNode;
   onStudyWord?: (index: number) => void;
   practice?: { start: number; end: number; highlight: boolean; selected?: {start: number; end: number}; revealed: number | null };
   words?: TajweedWord[];
@@ -38,7 +39,7 @@ function wordMarks(word: TajweedWord, topic: string) {
 }
 
 export function TajweedAyahText({
-  words, ayahText, surahNumber, ayahNumber, className = '', arabicFontSize = 24,
+  words, endMarker, ayahText, surahNumber, ayahNumber, className = '', arabicFontSize = 24,
   hideWords = false, hideWordsDelay = 500,
   disableTajweedColors = false, displayMode = 'block',
   hideBoxColor = 'var(--border)', onStudyWord, practice,
@@ -99,25 +100,30 @@ export function TajweedAyahText({
             else reveal(i)
           } else onStudyWord?.(i)
         }
-        return <React.Fragment key={word.id}>
-          <span className="reader-word" role={interactive ? 'button' : undefined}
+        const content = <span className="reader-word" role={interactive ? 'button' : undefined}
             tabIndex={interactive ? 0 : undefined}
             data-phrase={inRange && practice.highlight || undefined}
             aria-pressed={practice && interactive && practice.revealed === null ? !!practice.selected && position >= practice.selected.start && position <= practice.selected.end : undefined}
             aria-label={hidden ? 'Reveal word' : undefined}
-            onPointerEnter={e => { if (hideWords && e.pointerType === 'mouse') reveal(i) }}
+            onPointerMove={e => {
+              // Closing Display over a stationary cursor must not reveal the word underneath.
+              if (hideWords && e.pointerType === 'mouse' && !visible.has(i) && (e.movementX || e.movementY)) reveal(i)
+            }}
             onPointerLeave={e => { if (hideWords && e.pointerType === 'mouse') conceal(i) }}
-            onClick={e => { e.stopPropagation(); if (!window.getSelection()?.toString()) activate() }}
+            onClick={e => { if (!interactive) return; e.stopPropagation(); if (!window.getSelection()?.toString()) activate() }}
             onKeyDown={e => {
-              if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate() }
+              if (interactive && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); activate() }
             }}
             style={hidden ? {outline: '1px dashed ' + hideBoxColor, borderRadius:4} : undefined}>
             <span data-quran-word="" aria-hidden={hidden || undefined} style={{opacity: hidden ? 0 : 1}}>
               {disableTajweedColors ? word.text : <ReadingWord text={word.text} marks={wordMarks(word, topic)} />}
             </span>
-          </span>{i < tajweedWords.length - 1 && ' '}
-        </React.Fragment>
+          </span>
+        const last = i === tajweedWords.length - 1
+        if (last && endMarker) return <span key={word.id} className="whitespace-nowrap">{content}{endMarker}</span>
+        return <React.Fragment key={word.id}>{content}{!last && ' '}</React.Fragment>
       })}
+      {!tajweedWords.length && endMarker}
     </span>
   )
 }

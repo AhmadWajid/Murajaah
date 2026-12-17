@@ -9,6 +9,7 @@ import { adjacentVerse, moveBoundary, speeds, timeLabel, type Section, type Vers
 import { saveAudioSettings, loadAudioSettings } from '@/lib/storageService'
 
 interface PlayerProps {
+  bounds?: {ayahStart: number; ayahEnd: number}
   track: Verse | null
   reciterId: string
   paused: boolean
@@ -49,7 +50,7 @@ export default function AudioPlayer(props: PlayerProps) {
     {...settings} update={update}/>
 }
 
-function TrackPlayer({track, reciterId, paused, setPaused, onStop, onChange, onLocate, speed, repeat, update}:
+function TrackPlayer({track, bounds, reciterId, paused, setPaused, onStop, onChange, onLocate, speed, repeat, update}:
   PlayerProps & Settings & {track: Verse; update: (changes:Partial<Settings>) => void}) {
   const root = useRef<HTMLElement>(null)
   const audio = useRef<HTMLAudioElement>(null)
@@ -65,8 +66,8 @@ function TrackPlayer({track, reciterId, paused, setPaused, onStop, onChange, onL
   const [endMarked, setEndMarked] = useState(false)
   const offset = plan?.segmentStart ?? 0
   const range = section ?? {start:0, end:duration}
-  const previous = adjacentVerse(track,-1)
-  const next = adjacentVerse(track,1)
+  const previous = track.ayah === bounds?.ayahStart ? null : adjacentVerse(track,-1)
+  const next = track.ayah === bounds?.ayahEnd ? null : adjacentVerse(track,1)
   const name = getSurahName(track.surah)
   const ref = track.surah+':'+track.ayah
   const reciter = getReciterById(reciterId)

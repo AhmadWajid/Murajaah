@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useLayoutEffect, useId, useContext, useRef } from 'react';
 import { MemorizeContext } from './MemorizeContext';
-import AyahTranslation from './AyahTranslation';
+import AyahTranslation, { formatTranslation } from './AyahTranslation';
 import MemorizeAyah from './MemorizeAyah';
 import { MistakeData } from '@/lib/storageService';
 import { TajweedAyahText } from './TajweedAyahText';
@@ -12,22 +12,8 @@ import { TafsirContent } from './TafsirContent';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { formatAyahRange, formatAyahRangeArabic, getSurahName, getSurahNameArabic } from '@/lib/quran';
+import ReviewRatingDialog from './ReviewRatingDialog';
 import { Layers, Volume2, Pause, Bookmark, TriangleAlert, BookOpen, CircleCheck, X, BookOpenCheck } from 'lucide-react';
-import { previewIntervals, getReviewSettings, isItemBeginner } from '@/lib/reviewAlgorithms';
-
-/** Strip tajweed <rule class="...">text</rule> tags from a string, keeping only the inner text. Handles nested tags. */
-function stripRuleTags(text: string): string {
-  if (!text) return text;
-  const innermostRegex = /<rule[^>]*>([^<]*)<\/rule>/g;
-  let result = text;
-  let safetyCounter = 0;
-  while (innermostRegex.test(result) && safetyCounter < 50) {
-    safetyCounter++;
-    result = result.replace(innermostRegex, '$1');
-  }
-  return result;
-}
 
 const VerseStarMedallion = ({ num, className }: { num: number; className?: string }) => (
   <svg
@@ -86,6 +72,7 @@ const VerseStarMedallion = ({ num, className }: { num: number; className?: strin
 );
 
 interface AyahCardProps {
+  toolsHeader?: React.ReactNode;
   ayah: any;
   index: number;
   pageData: any;
@@ -124,6 +111,7 @@ interface AyahCardProps {
 }
 
 export default function AyahCard({
+  toolsHeader,
   ayah,
   index,
   pageData,
@@ -168,7 +156,6 @@ export default function AyahCard({
   const practiceButton = useRef<HTMLButtonElement>(null);
   const practice = useContext(MemorizeContext);
   const [showReviewRatingDropdown, setShowReviewRatingDropdown] = useState(false);
-  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
   // Tajweed breakdown modal state
   const [studyWord, setStudyWord] = useState<number>();
   const [showTajweedBreakdown, setShowTajweedBreakdown] = useState(false);
@@ -263,16 +250,9 @@ export default function AyahCard({
   // Check if this is the first ayah of a surah (ayah number 1)
   const isFirstAyahOfSurah = ayahNumber === 1;
 
-  // Check if this is the last ayah of a complete review (not just on this page)
-  const isLastAyahOfCompleteReview = () => {
-    if (!reviewsOnPage || !onReviewComplete) {
-      return false;
-    }
-    
-    return reviewsOnPage.some(review => {
-      return review.surah === surahNumber && review.ayahEnd === ayahNumber;
-    });
-  };
+  const reviewItem = reviewsOnPage?.find(review =>
+    review.surah === surahNumber && review.ayahEnd === ayahNumber
+  );
 
   // Check if this ayah marks the end of a ruku
   const isEndOfRuku = () => {
@@ -305,15 +285,6 @@ export default function AyahCard({
     return isEndOfRuku() && isStartOfRuku();
   };
 
-  const getReviewItem = () => {
-    if (!reviewsOnPage) return null;
-    
-    return reviewsOnPage.find(review => {
-      return review.surah === surahNumber && 
-             review.ayahEnd === ayahNumber; // Use the complete review end
-    });
-  };
-
   // Check if this ayah has been marked as a mistake
   const mistakeKey = `${surahNumber}:${ayahNumber}`;
   // Use local state for immediate feedback, fallback to props for initial state
@@ -344,12 +315,12 @@ export default function AyahCard({
   useLayoutEffect(() => {
     // Closing a different practice panel above this one changes the card's
     // offset. Keep the button that was actually pressed under the pointer.
-    if (practicing && practiceTop.current !== null && practiceButton.current) {
+    if (!toolsHeader && practicing && practiceTop.current !== null && practiceButton.current) {
       const shift = practiceButton.current.getBoundingClientRect().top - practiceTop.current;
       if (Math.abs(shift) > 1) window.scrollBy({top: shift, behavior: 'instant'});
     }
     practiceTop.current = null;
-  }, [practicing]);
+  }, [practicing, toolsHeader]);
 
   const closePractice = () => {
     practice?.setActive(null);
@@ -361,11 +332,8 @@ export default function AyahCard({
   
   // The reader edition keeps the opening basmala separate from numbered verses.
   const finalHasBismillah = isFirstAyah;
-  const translation = showTranslation && !shouldShowHidden
-    ? stripRuleTags(ayah.translation || 'Translation unavailable') : '';
-  const readerTranslation = finalHasBismillah
-    ? translation.replace(/In the name of Allah, the Most Gracious, the Most Merciful/gi, '').trim()
-    : translation;
+  const readerTranslation = showTranslation && !shouldShowHidden
+    ? formatTranslation(ayah.translation, finalHasBismillah) : '';
 
   // Fetch tafsir for this ayah
   const fetchTafsir = async () => {
@@ -392,7 +360,7 @@ export default function AyahCard({
       }}
       onClick={e => e.stopPropagation()}>
       {practice && <button ref={practiceButton} type="button" className="reader-tool study-action practice-action"
-        aria-expanded={practicing} aria-controls={practicing ? practiceId : undefined}
+        disabled={!!toolsHeader && !!shouldShowHidden} aria-expanded={practicing} aria-controls={practicing ? practiceId : undefined}
         aria-label={`Memorize ${mistakeKey}`} onClick={event => {
           if (practicing) { closePractice(); return; }
           setShowTafsir(false);
@@ -413,15 +381,16 @@ export default function AyahCard({
         }}>
         <BookOpen size={17}/><span>Tafsir</span>
       </button>
-      <button className="reader-tool aria-pressed:text-primary aria-pressed:bg-secondary" aria-pressed={isCurrentlyPlaying}
+      {!toolsHeader && <button className="reader-tool aria-pressed:text-primary aria-pressed:bg-secondary" aria-pressed={isCurrentlyPlaying}
         aria-label={`${isCurrentlyPlaying ? 'Pause' : 'Play'} audio for ${mistakeKey}`}
         onClick={() => onPlayAudio(surahNumber, ayahNumber)}>
         {isCurrentlyPlaying ? <Pause size={17} fill="currentColor"/> : <Volume2 size={18}/>}
-      </button>
+      </button>}
       {onToggleAyahBookmark && (
         <button className="reader-tool aria-pressed:text-primary" aria-pressed={isAyahBookmarked}
           aria-label={isAyahBookmarked ? 'Remove bookmark' : 'Bookmark this ayah'} onClick={onToggleAyahBookmark}>
           <Bookmark size={17} fill={isAyahBookmarked ? 'currentColor' : 'none'}/>
+          {toolsHeader && <span className="hidden">{isAyahBookmarked ? 'Saved' : 'Save'}</span>}
         </button>
       )}
       {onToggleMistake && (
@@ -431,7 +400,7 @@ export default function AyahCard({
           <TriangleAlert size={17}/><span>{hasMistake ? 'Marked' : 'Mistake'}</span>
         </button>
       )}
-      {isLastAyahOfCompleteReview() && (
+      {reviewItem && onReviewComplete && (
         <button className="reader-tool text-primary" aria-label="Finish review" onClick={() => setShowReviewRatingDropdown(true)}>
           <CircleCheck size={18}/><span>Finish</span>
         </button>
@@ -463,10 +432,54 @@ export default function AyahCard({
     </div>
   );
 
+  const studyContent = <>
+    {/* Arabic Script */}
+    {practicing && practice && !shouldShowHidden ?
+      <MemorizeAyah key={mistakeKey} id={practiceId} surah={surahNumber} ayah={ayahNumber}
+        text={ayah.text} words={ayah.words} translation={readerTranslation}
+        initiallyHidden={hideWords} arabicSize={arabicFontSize} englishSize={translationFontSize}
+        close={closePractice} navigate={practice.navigate} />
+      : toolsHeader ? shouldShowHidden && <button className="reader-tool text-warning" onClick={() =>
+          onRevealMistake?.(surahNumber, ayahNumber)}>Reveal marked ayah</button> : arabicTextContainer}
+
+    {/* English Translation */}
+    {readerTranslation && !practicing &&
+      <AyahTranslation size={translationFontSize}>{readerTranslation}</AyahTranslation>}
+    {showTafsir && !practicing && (
+      <section id={tafsirId} aria-label={`Tafsir for ${mistakeKey}`} className="mt-4 pt-4 border-t text-left cursor-auto"
+        onClick={e => e.stopPropagation()}>
+        <div className="flex gap-2 items-center mb-3">
+          <h3 className="font-semibold text-sm">Tafsir</h3>
+          {tafsirData?.tafsirs?.length > 0 && (
+            <select aria-label="Commentary source" value={selectedAuthor || ''}
+              className="max-w-full min-w-0 bg-card border rounded-lg p-2 text-sm"
+              onChange={e => setSelectedAuthor(e.target.value)}>
+              {tafsirData.tafsirs.map((t: {author:string}) => <option key={t.author}>{t.author}</option>)}
+            </select>
+          )}
+          <button className="reader-tool ml-auto" aria-label="Close tafsir" onClick={() => setShowTafsir(false)}><X size={17}/></button>
+        </div>
+        {loadingTafsir ? <p role="status" className="text-sm">Loading commentary…</p>
+          : tafsirData?.tafsirs?.length ? (
+            <div className="max-h-[48dvh] overflow-y-auto overscroll-contain pr-2 leading-relaxed" tabIndex={0}>
+              <TafsirContent content={tafsirData.tafsirs.find((t: {author:string}) => t.author === selectedAuthor)?.content || ''}/>
+            </div>
+          ) : <p className="text-sm">Commentary unavailable. <button className="text-primary font-medium" onClick={fetchTafsir}>Try again</button></p>}
+      </section>
+    )}
+  </>;
+
   const hasSajdah = !!ayah.sajdah || (surahNumber === 32 && ayahNumber === 15);
 
   return (
     <div key={ayah.number} className="relative">
+      {toolsHeader ? <>
+        <div className="flex flex-wrap gap-x-2 items-center justify-between">
+          {toolsHeader}
+          {actionButtons}
+        </div>
+        {studyContent}
+      </> : <>
       {/* Ornate Ruku and Sajdah Margin Medallions (Floating in right margin on desktop) */}
       {borderless && isStartOfRuku() && (
         <div className="hidden lg:flex absolute -left-14 top-6 items-center justify-center w-10 h-10 select-none pointer-events-auto z-20 group/ruku transition-all duration-300 hover:scale-110">
@@ -759,172 +772,17 @@ export default function AyahCard({
             {actionButtons}
           </div>
 
-          {/* Arabic Script */}
-          {practicing && practice && !shouldShowHidden ?
-            <MemorizeAyah key={mistakeKey} id={practiceId} surah={surahNumber} ayah={ayahNumber}
-              text={ayah.text} words={ayah.words} translation={readerTranslation}
-              initiallyHidden={hideWords} arabicSize={arabicFontSize} englishSize={translationFontSize}
-              close={closePractice} navigate={practice.navigate} />
-            : arabicTextContainer}
-
-          {/* English Translation */}
-          {readerTranslation && !practicing &&
-            <AyahTranslation size={translationFontSize}>{readerTranslation}</AyahTranslation>}
-          {showTafsir && !practicing && (
-            <section id={tafsirId} aria-label={`Tafsir for ${mistakeKey}`} className="mt-4 pt-4 border-t text-left cursor-auto"
-              onClick={e => e.stopPropagation()}>
-              <div className="flex gap-2 items-center mb-3">
-                <h3 className="font-semibold text-sm">Tafsir</h3>
-                {tafsirData?.tafsirs?.length > 0 && (
-                  <select aria-label="Commentary source" value={selectedAuthor || ''}
-                    className="max-w-full min-w-0 bg-card border rounded-lg p-2 text-sm"
-                    onChange={e => setSelectedAuthor(e.target.value)}>
-                    {tafsirData.tafsirs.map((t: {author:string}) => <option key={t.author}>{t.author}</option>)}
-                  </select>
-                )}
-                <button className="reader-tool ml-auto" aria-label="Close tafsir" onClick={() => setShowTafsir(false)}><X size={17}/></button>
-              </div>
-              {loadingTafsir ? <p role="status" className="text-sm">Loading commentary…</p>
-                : tafsirData?.tafsirs?.length ? (
-                  <div className="max-h-[48dvh] overflow-y-auto overscroll-contain pr-2 leading-relaxed" tabIndex={0}>
-                    <TafsirContent content={tafsirData.tafsirs.find((t: {author:string}) => t.author === selectedAuthor)?.content || ''}/>
-                  </div>
-                ) : <p className="text-sm">Commentary unavailable. <button className="text-primary font-medium" onClick={fetchTafsir}>Try again</button></p>}
-            </section>
-          )}
+          {studyContent}
         </div>
       </div>
 
-      {/* Review Rating Modal - positioned outside card for proper overlay */}
-      {showReviewRatingDropdown && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)' }}
-          data-modal="review-rating"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setShowReviewRatingDropdown(false);
-          }}
-        >
-          <div className="bg-card text-card-foreground rounded-[var(--radius-2xl)] w-full max-w-md max-h-[90vh] shadow-2xl border border-border flex flex-col animate-fade-in-up overflow-hidden">
-            {/* Header */}
-            <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-[var(--radius)] bg-accent/15 flex items-center justify-center flex-shrink-0">
-                  <svg className="w-4 h-4 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                  </svg>
-                </div>
-                <div className="min-w-0">
-                  <h3 className="text-base font-bold font-serif-header text-foreground leading-tight">Finish Review</h3>
-                  {(() => {
-                    const reviewItem = getReviewItem();
-                    const s = reviewItem ? reviewItem.surah : surahNumber;
-                    return (
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <span className="text-sm text-foreground font-medium truncate">{getSurahName(s)}</span>
-                        <span className="font-arabic text-accent text-sm" dir="rtl">{getSurahNameArabic(s)}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {formatAyahRange(s, reviewItem ? reviewItem.ayahStart : ayahNumber, reviewItem ? reviewItem.ayahEnd : ayahNumber)}
-                        </span>
-                      </div>
-                    );
-                  })()}
-                </div>
-              </div>
-              <button
-                className="w-8 h-8 flex items-center justify-center rounded-[var(--radius-sm)] hover:bg-muted transition-colors flex-shrink-0"
-                onClick={() => setShowReviewRatingDropdown(false)}
-                aria-label="Close"
-                type="button"
-              >
-                <svg className="h-4 w-4 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
+      </>}
 
-            {/* Body */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-4">
-              {/* Review Item Info */}
-              {(() => {
-                const reviewItem = getReviewItem();
-                if (!reviewItem) return null;
-                const beginnerActive = isItemBeginner(reviewItem);
-                return (
-                  <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                    <span>{reviewItem.reviewCount} {reviewItem.reviewCount === 1 ? 'review' : 'reviews'}</span>
-                    <span>·</span>
-                    <span>{reviewItem.interval}d interval</span>
-                    {beginnerActive && (
-                      <>
-                        <span>·</span>
-                        <span className="text-accent font-semibold">Learning mode</span>
-                      </>
-                    )}
-                  </div>
-                );
-              })()}
-
-              {/* Rating Selection */}
-              <div className="space-y-3">
-                <div>
-                  <h4 className="text-base font-semibold text-foreground mb-1">How well did you remember it?</h4>
-                  <p className="text-sm text-muted-foreground">This decides when you'll see this passage again.</p>
-                </div>
-                {(() => {
-                  const reviewItem = getReviewItem();
-                  if (!reviewItem) return null;
-
-                  // Get intervals from the selected algorithm
-                  const settings = getReviewSettings();
-                  const intervals = previewIntervals(reviewItem, settings);
-
-                  const ratingOptions: { rating: 'easy' | 'medium' | 'hard'; label: string; desc: string; color: string; bg: string; border: string }[] = [
-                    { rating: 'easy', label: 'Easy', desc: 'Remembered it perfectly', color: 'text-success', bg: 'bg-success/15', border: 'hover:border-success/30 hover:bg-success/[0.04]' },
-                    { rating: 'medium', label: 'Medium', desc: 'Mostly remembered it', color: 'text-accent', bg: 'bg-accent/15', border: 'hover:border-accent/30 hover:bg-accent/[0.04]' },
-                    { rating: 'hard', label: 'Hard', desc: 'Struggled to remember', color: 'text-warning', bg: 'bg-warning/15', border: 'hover:border-warning/30 hover:bg-warning/[0.04]' },
-                  ];
-
-                  return (
-                    <div className="space-y-2.5">
-                      {ratingOptions.map((opt) => {
-                        const days = intervals[opt.rating];
-                        return (
-                          <button
-                            key={opt.rating}
-                            disabled={isSubmittingReview}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (isSubmittingReview) return;
-                              setIsSubmittingReview(true);
-                              const itemToSubmit = { ...reviewItem, rating: opt.rating };
-                              setShowReviewRatingDropdown(false);
-                              // Call onReviewComplete after closing modal
-                              Promise.resolve().then(() => {
-                                onReviewComplete?.(itemToSubmit);
-                              }).finally(() => {
-                                setIsSubmittingReview(false);
-                              });
-                            }}
-                            className={`w-full flex items-center justify-between p-3.5 rounded-[var(--radius-lg)] border border-border ${opt.border} transition-colors text-left`}
-                          >
-                            <div>
-                              <div className="font-semibold text-sm text-foreground">{opt.label}</div>
-                              <div className="text-xs text-muted-foreground mt-0.5">{opt.desc}</div>
-                            </div>
-                            <span className={`text-xs font-semibold ${opt.color} ${opt.bg} px-2.5 py-1 rounded-[var(--radius-sm)] flex-shrink-0`}>
-                              +{days} {days === 1 ? 'day' : 'days'}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  );
-                })()}
-              </div>
-            </div>
-          </div>
-        </div>
+      {showReviewRatingDropdown && reviewItem && (
+        <ReviewRatingDialog item={reviewItem}
+          onClose={() => setShowReviewRatingDropdown(false)}
+          onSubmit={rating => onReviewComplete?.({ ...reviewItem, rating })}
+        />
       )}
       {/* Tajweed Breakdown Modal */}
       {showTajweedBreakdown && (

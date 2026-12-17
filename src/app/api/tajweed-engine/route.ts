@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAyahBreakdown, getAyahTajweed, getTopics, getCategoriesForTopic, getHukumsForCategory, describeSpan } from '@/lib/tajweed/tajweedEngineService'
 import { pageReferences, pageCount } from '@/lib/readerIndex'
+import { generateAyahList, validateAyahRange } from '@/lib/quran'
 import { getAyahText } from '@/lib/tajweed/edition'
 
 export async function GET(request: NextRequest) {
@@ -9,6 +10,16 @@ export async function GET(request: NextRequest) {
 
   try {
     switch (action) {
+      case 'passage': {
+        const surah = Number(searchParams.get('surah'))
+        const start = Number(searchParams.get('start'))
+        const end = Number(searchParams.get('end'))
+        if (![surah, start, end].every(Number.isInteger) || !validateAyahRange(surah, start, end)) {
+          return NextResponse.json({ error: 'Invalid passage' }, { status: 400 })
+        }
+        const verses = generateAyahList(surah, start, end).map(ayah => ({ ayah, text: getAyahText(surah, ayah) }))
+        return NextResponse.json(verses)
+      }
       case 'page': {
         const page = Number(searchParams.get('page'))
         if (!Number.isInteger(page) || page < 1 || page > pageCount) {
@@ -61,7 +72,7 @@ export async function GET(request: NextRequest) {
 
       default:
         return NextResponse.json(
-          { error: 'Unknown action. Use: page, ayah, breakdown, text, topics, categories, hukums, describe' },
+          { error: 'Unknown action. Use: passage, page, ayah, breakdown, text, topics, categories, hukums, describe' },
           { status: 400 },
         )
     }

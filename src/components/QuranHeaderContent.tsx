@@ -5,7 +5,8 @@ import { Button } from './ui/button';
 import { Switch } from './ui/switch';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
 import ReaderIndex from './ReaderIndex';
-import { PanelLeft, ChevronDown, Plus, ChevronLeft, ChevronRight, Settings, Volume2, Search, X, Palette, TriangleAlert } from 'lucide-react';
+import type { ReadingLayout } from '@/lib/readerPage';
+import { Rows3, AlignJustify, PanelLeft, ChevronDown, Plus, ChevronLeft, ChevronRight, Settings, Volume2, Search, X, Palette, TriangleAlert } from 'lucide-react';
 import { getNextMistakeInVerseOrder, getPreviousMistakeInVerseOrder, type MistakeData } from '@/lib/storageService';
 import { TOPIC_COLORS } from '@/lib/tajweed/colors';
 import { useTajweedFocus } from './TajweedFocus';
@@ -23,6 +24,8 @@ interface QuranHeaderContentProps {
   surahList: any[];
   showTranslation: boolean;
   onToggleTranslation: () => void;
+  readingLayout: ReadingLayout;
+  onReadingLayoutChange: (layout: ReadingLayout) => void;
   layoutMode: 'spread' | 'single';
   onToggleLayout: () => void;
   selectedReciter: string;
@@ -76,7 +79,21 @@ function Toggle({label, checked, change}: {label: string; checked?: boolean; cha
 
 function DisplaySettings(p: QuranHeaderContentProps) {
   return <div className="px-5 pb-3 overflow-y-auto overscroll-contain divide-y">
-    <div className="pb-2">
+    <div className="pb-4 pt-1">
+      <h4 className="text-sm font-medium mb-2">Reading layout</h4>
+      <div role="group" aria-label="Reading layout" className="grid grid-cols-2 bg-muted p-1 gap-1 rounded-xl">
+        {([['verse', 'Verse cards', Rows3], ['continuous', 'Continuous', AlignJustify]] as const).map(([value, label, Icon]) =>
+          <button key={value} aria-pressed={p.readingLayout === value}
+            onClick={() => p.onReadingLayoutChange(value)}
+            className="flex gap-1.5 items-center justify-center h-11 text-[13px] font-semibold rounded-lg text-muted-foreground hover:text-primary aria-pressed:bg-card aria-pressed:shadow-sm aria-pressed:text-primary">
+            <Icon size={16}/>{label}
+          </button>)}
+      </div>
+      {p.readingLayout === 'continuous' && <p className="text-xs text-muted-foreground mt-2">
+        Tap an ayah to highlight it. Open Study for {p.showTranslation ? 'translation and ' : ''}tools.
+      </p>}
+    </div>
+    <div className="py-2">
       <RangeControl label="Arabic size" value={p.arabicFontSize} change={p.onArabicSizeChange}/>
       <Toggle label="Show translation" checked={p.showTranslation} change={p.onToggleTranslation}/>
       {p.showTranslation && <RangeControl label="Translation size" value={p.translationFontSize} change={p.onTranslationSizeChange}/>}

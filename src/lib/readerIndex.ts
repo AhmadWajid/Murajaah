@@ -35,6 +35,7 @@ export function pageForAyah(surah: number, ayah: number) {
   return section(starts.pages, chapters[surah - 1] + ayah - 1)
 }
 
+export const rukuStarts = starts.rukus.map(reference)
 export const juzStarts = starts.juzs.map(reference)
 export const pageCount = starts.pages.length
 

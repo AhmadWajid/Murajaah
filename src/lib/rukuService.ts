@@ -1,3 +1,5 @@
+import { rukuStarts } from './readerIndex';
+
 export interface RukuReference {
   surah: number;
   ayah: number;
@@ -26,28 +28,9 @@ export interface RukuData {
   }>;
 }
 
-// Cache for ruku references
-let rukuReferences: RukuReference[] | null = null;
-
+// The reader already ships the same Hafs boundaries. Adding a review should work offline.
 export async function getRukuReferences(): Promise<RukuReference[]> {
-  if (rukuReferences) {
-    return rukuReferences;
-  }
-
-  try {
-    const response = await fetch('https://api.alquran.cloud/v1/meta');
-    const data = await response.json();
-    
-    if (data.code === 200 && data.data?.rukus?.references) {
-      rukuReferences = data.data.rukus.references;
-      return rukuReferences!;
-    }
-    
-    throw new Error('Failed to fetch ruku references');
-  } catch (error) {
-    console.error('Error fetching ruku references:', error);
-    return [];
-  }
+  return rukuStarts;
 }
 
 export async function getRukuData(rukuNumber: number): Promise<RukuData | null> {

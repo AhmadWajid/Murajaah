@@ -1,0 +1,112 @@
+.reader {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 122px - var(--player-height));
+}
+.reader[data-selecting=true] { padding-bottom: 74px }
+.pages {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 32px;
+  padding-block: 12px 24px;
+  flex: 1;
+}
+.page { flex: 1; max-width: 800px; margin-inline: auto; min-width: 0 }
+.page > section:first-of-type > div:first-child { margin-top: 12px }
+.page:only-child > section + section:last-of-type {
+  min-height: calc(100dvh - 295px - var(--player-height));
+}
+.page [data-ayah] { scroll-margin-top: calc(154px + var(--player-height)); }
+.page [data-ayah][data-practicing=true] { background: transparent; color: inherit }
+.page [data-practicing=true] :global(.reader-word):focus-visible { outline: 2px solid var(--ring) }
+.page [data-ayah][data-selected=true] { background: color-mix(in srgb, var(--primary) 13%, transparent) }
+.number { display: inline; vertical-align: baseline; line-height: 1; border-radius: 50% }
+.number > span { display: inline-grid !important }
+.number:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px }
+.page [data-bookmarked=true] .number { box-shadow: 0 3px 0 var(--primary) }
+.page [data-playing=true] .number { background: var(--secondary) }
+.dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 30;
+  background: var(--card);
+  border-top: 1px solid var(--border);
+  padding-bottom: env(safe-area-inset-bottom);
+  --selection-height: 0px;
+}
+.reader[data-selecting=true] .dock { --selection-height: 74px; bottom: var(--selection-height) }
+.bar {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-inline: auto;
+  padding: 7px 4px;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--primary);
+  font-weight: 550;
+}
+.bar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding-inline: 12px;
+  min-width: 44px;
+  height: 44px;
+  border-radius: 10px;
+}
+.bar button:hover:not(:disabled), .bar button[aria-expanded=true] { background: var(--secondary) }
+.bar button:disabled { opacity: .4 }
+.bar button:focus-visible { outline: 2px solid var(--ring) }
+.reference { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; color: var(--foreground) }
+.divider { height: 20px; width: 1px; background: var(--border); margin-inline: 10px }
+.tools {
+  margin-inline: auto;
+  width: min(100%, 830px);
+  max-height: min(40dvh, calc(100dvh - 245px - var(--player-height) - var(--selection-height)));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-bottom: 1px solid var(--border);
+  padding: 8px 16px 14px;
+}
+@media (max-width: 450px) {
+  .bar { font-size: 13px; gap: 2px; padding-block: 4px }
+  .bar button { gap: 5px; padding-inline: 7px }
+  .reference { min-width: 52px }
+  .divider { margin-inline: 4px }
+}
+@media (max-width: 350px) {
+  .bar button { min-width: 38px; padding-inline: 5px }
+  .bar button[aria-expanded] > svg:first-child { display: none }
+}
+.heading { display: flex; align-items:center; gap: 8px; flex: 1 0 auto }
+.tools :global(.ayah-actions-toolbar) { flex-wrap: wrap; justify-content: space-between; padding-right: 0 }
+@container (max-width: 750px) {
+  .heading, .tools :global(.ayah-actions-toolbar) { width: 100% }
+  .tools :global(.ayah-actions-toolbar) { border-top: 1px solid var(--border); padding-top: 4px }
+  .heading { padding-bottom: 5px }
+}
+@media (max-width: 900px) {
+  .tools { padding-inline: 14px }
+  .pages { gap: 18px }
+}
+@media (max-width: 740px) {
+  .reader { min-height: calc(100dvh - 142px - var(--player-height)) }
+  .page [data-ayah] { scroll-margin-top: calc(166px + var(--player-height)) }
+}
+@container (max-width: 520px) {
+  .tools :global(.ayah-actions-toolbar) button:global(.reader-tool) {
+    flex-direction: column;
+    height: 50px;
+    gap: 5px;
+    padding: 0 2px;
+    flex: 1 0 auto;
+  }
+  .tools :global(.ayah-actions-toolbar) button:global(.reader-tool) svg { display: block }
+  .tools :global(.ayah-actions-toolbar) button:global(.reader-tool) span { display: block; font-size: 11px; line-height: 1.2 }
+}
+@container (max-width: 335px) {
+  .tools :global(.ayah-actions-toolbar) button:global(.reader-tool) { min-width: 32px; padding-inline: 1px }
+  .tools :global(.ayah-actions-toolbar) button:global(.reader-tool) span { font-size: 10px }
+}

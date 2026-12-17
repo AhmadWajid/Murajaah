@@ -2,20 +2,22 @@
 
 import { Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { useState, useEffect, useLayoutEffect, useCallback } from 'react';
-import { addMemorizationItem, updateMemorizationItem, getMemorizationItem, toggleMistake, saveHideMistakesSetting, saveLastPage, loadLastPage, saveSelectedReciter, saveFontSettings, saveUISettings, saveReadingLayout, getBookmarks, addBookmark, removeBookmarkByTarget, Bookmark as BookmarkType } from '@/lib/storageService';
+import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
+import { addMemorizationItem, updateMemorizationItem, getMemorizationItem, toggleMistake, saveHideMistakesSetting, saveLastPage, loadLastPage, saveSelectedReciter, saveFontSettings, saveUISettings, loadReadingLayout, saveReadingLayout, getBookmarks, addBookmark, removeBookmarkByTarget, Bookmark as BookmarkType } from '@/lib/storageService';
 import { SYNC_DATA_EVENT } from '@/lib/syncClient';
 import { useOptimizedData } from '@/lib/hooks/useOptimizedData';
 import { MistakeData } from '@/lib/storageService';
 import { MemorizationItem, updateInterval, updateIntervalWithSettings, updateIndividualAyahRating, createMemorizationItem } from '@/lib/spacedRepetition';
 import { getReviewSettings } from '@/lib/reviewAlgorithms';
 import { pageForAyah, pageReferences, pageCount as TOTAL_QURAN_PAGES, surahList } from '@/lib/readerIndex';
-import { getReaderPage } from '@/lib/readerPage';
+import { getReaderPage, getPageTranslation, withTranslation, type ReadingLayout } from '@/lib/readerPage';
 import { TajweedFocus } from '@/components/TajweedFocus';
 import { MemorizeContext } from '@/components/MemorizeContext';
+import ReviewSession from '@/components/ReviewSession';
 import ReaderIndex from '@/components/ReaderIndex';
 import { DEFAULT_RECITER_ID, resolveReciterId } from '@/lib/recitations';
 import { generateMemorizationId } from '@/lib/utils';
+import LoadingPlaceholder from '@/components/LoadingPlaceholder';
 import AppHeader from '@/components/AppHeader';
 import QuranHeaderContent from '@/components/QuranHeaderContent';
 import QuranContent from '@/components/QuranContent';
@@ -39,23 +41,23 @@ interface PageData {
   }>;
 }
 
-interface ReviewItem extends MemorizationItem {
-  currentAyah: { surah: number; ayah: number };
+function ReaderPlaceholder() {
+  return <div className="min-h-screen bg-background">
+    <AppHeader pageType="quran"/>
+    <div className="h-24 sm:h-14 border-b bg-card"/>
+    <LoadingPlaceholder view="reader"/>
+  </div>;
 }
 
 export default function QuranPage() {
-  return (
-    <Suspense fallback={
-      <div className="reading-surface min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-12 h-12 mx-auto mb-4 rounded-full loading-shimmer" />
-          <p className="text-sm font-medium text-muted-foreground font-sans">Loading Quran…</p>
-        </div>
-      </div>
-    }>
-      <QuranPageContent />
-    </Suspense>
-  );
+  return <Suspense fallback={<ReaderPlaceholder/>}><QuranRoute/></Suspense>;
+}
+
+function QuranRoute() {
+  const params = useSearchParams();
+  const id = params.get('review');
+  if (id && params.get('reader') !== '1') return <ReviewSession key={id} id={id} />;
+  return <QuranPageContent />;
 }
 
 function QuranPageContent() {
@@ -79,16 +81,19 @@ function QuranPageContent() {
   } = useOptimizedData();
   
   const [currentPage, setCurrentPage] = useState(1);
+  const [studyOpen, setStudyOpen] = useState(false);
   const [practice, setPractice] = useState<string | null>(null);
   const [isInitialized, setIsInitialized] = useState(false);
   const [currentSurah, setCurrentSurah] = useState(1);
   const [currentAyah, setCurrentAyah] = useState(1);
-  const [readingLayout, setReadingLayout] = useState<'verse'>('verse');
+  const [readingLayout, setReadingLayout] = useState<ReadingLayout>(() =>
+    typeof window !== 'undefined' && localStorage.getItem('quran-reading-layout') === 'continuous' ? 'continuous' : 'verse');
+  const layoutChanged = useRef(false);
   const [activeAyah, setActiveAyah] = useState<{ surah: number; ayah: number } | null>(null);
   const [pageData, setPageData] = useState<PageData | null>(null);
   const [previousPageData, setPreviousPageData] = useState<PageData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [pageError, setPageError] = useState(false);
+  const loading = pageData?.number !== currentPage;
+  const [failedPage, setFailedPage] = useState<number>();
   const [reload, setReload] = useState(0);
   const [target, setTarget] = useState<{surah: number; ayah: number; top?: boolean} | null>(null);
   const [indexOpen, setIndexOpen] = useState(true);
@@ -98,7 +103,12 @@ function QuranPageContent() {
   const [showEnhancedModal, setShowEnhancedModal] = useState(false);
 
   
-  const [reviewsOnCurrentPage, setReviewsOnCurrentPage] = useState<ReviewItem[]>([]);
+  // Prefer the passage opened from the dashboard when two reviews end on the same ayah.
+  const reviewId = searchParams.get('review');
+  const selectedReview = memorizationItems.find(item => item.id === reviewId);
+  const readerReviews = selectedReview
+    ? [selectedReview, ...memorizationItems.filter(item => item !== selectedReview)]
+    : memorizationItems;
   
   const [track, setTrack] = useState<Verse | null>(null);
   const [paused, setPaused] = useState(false);
@@ -144,23 +154,27 @@ function QuranPageContent() {
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
-  // Load reading layout from localStorage on mount
+  // Restore account preferences without overwriting a choice made while syncing.
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('quran-reading-layout');
-      if (saved === 'verse') {
-        setReadingLayout(saved as any);
+    let stale = false;
+    loadReadingLayout().then(saved => {
+      if (!stale && !layoutChanged.current && (saved === 'continuous' || saved === 'verse')) {
+        setReadingLayout(saved);
       }
-    }
+    });
+    return () => { stale = true; };
   }, []);
 
-  // Save reading layout to localStorage and sync to DB whenever it changes
-  useEffect(() => {
-    if (isInitialized) {
-      localStorage.setItem('quran-reading-layout', readingLayout);
-      saveReadingLayout(readingLayout);
-    }
-  }, [readingLayout, isInitialized]);
+  function changeReadingLayout(layout: ReadingLayout) {
+    if (layout === readingLayout) return;
+    layoutChanged.current = true;
+    const position = {surah: currentSurah, ayah: currentAyah};
+    setTarget(position);
+    setActiveAyah(position);
+    setStudyOpen(false);
+    setReadingLayout(layout);
+    void saveReadingLayout(layout);
+  }
 
   // Set initial active verse when pageData or previousPageData loads
   useEffect(() => {
@@ -287,24 +301,53 @@ function QuranPageContent() {
     return () => { cancelled = true; };
   }, [searchParams]);
 
+  const translationAnchor = useRef<{el: HTMLElement; top: number} | null>(null);
   useEffect(() => {
     if (!isInitialized) return;
     let cancelled = false;
     const adjacent = currentPage + (currentPage % 2 === 1 ? 1 : -1);
-    setLoading(true);
-    setPageError(false);
-    Promise.all([
-      getReaderPage(currentPage, selectedTranslation),
-      layoutMode === 'spread' ? getReaderPage(adjacent, selectedTranslation) : null,
-    ]).then(([page, other]) => {
+    const spread = layoutMode === 'spread';
+
+    async function load() {
+      const translation = showTranslation ? Promise.all([
+        getPageTranslation(currentPage, selectedTranslation),
+        spread ? getPageTranslation(adjacent, selectedTranslation) : null,
+      ]) : null;
+      const [page, other] = await Promise.all([
+        getReaderPage(currentPage), spread ? getReaderPage(adjacent) : null,
+      ]);
       if (cancelled) return;
+      setFailedPage(undefined);
       setPageData(page);
       setPreviousPageData(other);
-    }).catch(() => {
-      if (!cancelled) setPageError(true);
-    }).finally(() => { if (!cancelled) setLoading(false); });
+      if (!translation) return;
+
+      const [text, otherText] = await translation;
+      if (cancelled) return;
+      // Near the end of a short page the requested ayah may be below a partial line.
+      const top = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
+      const visible = Array.from(document.querySelectorAll<HTMLElement>('main [data-ayah]')).filter(node => {
+        const rect = node.getBoundingClientRect();
+        return rect.bottom > top + 32 && rect.top < window.innerHeight;
+      });
+      const el = visible.find(node => node.classList.contains('verse-target') &&
+        node.getBoundingClientRect().top < top + window.innerHeight / 3) ?? visible[0];
+      if (el) translationAnchor.current = {el, top: el.getBoundingClientRect().top};
+      setPageData(withTranslation(page, text));
+      if (other && otherText) setPreviousPageData(withTranslation(other, otherText));
+    }
+
+    load().catch(() => { if (!cancelled) setFailedPage(currentPage); });
     return () => { cancelled = true; };
-  }, [currentPage, isInitialized, layoutMode, selectedTranslation, reload]);
+  }, [currentPage, isInitialized, layoutMode, selectedTranslation, showTranslation, reload]);
+
+  useLayoutEffect(() => {
+    const anchor = translationAnchor.current;
+    translationAnchor.current = null;
+    if (!anchor?.el.isConnected || target) return;
+    const delta = anchor.el.getBoundingClientRect().top - anchor.top;
+    if (Math.abs(delta) > 1) window.scrollBy({top:delta, behavior:'instant'});
+  }, [pageData, target]);
 
   useLayoutEffect(() => {
     if (loading || pageData?.number !== currentPage || !target) return;
@@ -318,14 +361,15 @@ function QuranPageContent() {
         const smooth = studying && Math.abs(el.getBoundingClientRect().top) < window.innerHeight * 1.5 &&
           !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         (start ?? el).scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'instant' });
-        if (!studying) el.classList.add('verse-target');
+        document.querySelector('.verse-target')?.classList.remove('verse-target');
+        if (!studying && readingLayout === 'verse') el.classList.add('verse-target');
       }
       setCurrentSurah(target.surah);
       setCurrentAyah(target.ayah);
       setTarget(null);
     });
     return () => cancelAnimationFrame(frame);
-  }, [loading, target, currentPage, pageData, practice]);
+  }, [loading, target, currentPage, pageData, practice, readingLayout]);
 
   // Follow the verse nearest the top of the reading area as the reader scrolls.
   useLayoutEffect(() => {
@@ -336,11 +380,17 @@ function QuranPageContent() {
       frame = requestAnimationFrame(() => {
         frame = 0;
         const y = (document.querySelector('header')?.getBoundingClientRect().bottom ?? 0) + 48;
+        const selected = document.querySelector('main [data-ayah][aria-current="step"]')?.getBoundingClientRect();
+        const dock = document.querySelector('[data-reader-dock]');
+        if (dock && selected && selected.bottom > y - 48 && selected.top < dock.getBoundingClientRect().top) return;
         const verse = Array.from(document.querySelectorAll<HTMLElement>('main [data-ayah]'))
           .find(el => el.getBoundingClientRect().bottom > y);
         if (verse) {
           const [,s,a] = verse.id.split('-');
           if (pageForAyah(Number(s), Number(a)) !== currentPage) return;
+          if (dock && !studyOpen && !practice && (!track || paused)) {
+            setActiveAyah({surah:Number(s), ayah:Number(a)});
+          }
           setCurrentSurah(Number(s));
           setCurrentAyah(Number(a));
         }
@@ -348,7 +398,7 @@ function QuranPageContent() {
     }
     window.addEventListener('scroll', track, {passive:true});
     return () => { window.removeEventListener('scroll', track); cancelAnimationFrame(frame); };
-  }, [loading, pageData, target, layoutMode, currentPage]);
+  }, [loading, pageData, target, layoutMode, currentPage, studyOpen, practice, track, paused]);
 
   useEffect(() => {
     if (isInitialized && !loading && pageForAyah(currentSurah, currentAyah) === currentPage) {
@@ -425,21 +475,6 @@ function QuranPageContent() {
     return bookmarks.some(b => b.type === 'ayah' && b.surah === surah && b.ayah === ayah);
   }, [bookmarks]);
 
-  // Detect reviews whenever page data or memorization items change
-  useEffect(() => {
-    const loadReviews = async () => {
-      if (pageData && memorizationItems.length > 0) {
-        try {
-          const reviews = await getReviewsOnCurrentPage(pageData);
-          setReviewsOnCurrentPage(reviews);
-        } catch (error) {
-          console.error('Error loading reviews on current page:', error);
-        }
-      }
-    };
-    loadReviews();
-  }, [pageData, memorizationItems]);
-
   const goToPage = useCallback((page: number) => {
     if (page < 1 || page > TOTAL_QURAN_PAGES || !Number.isInteger(page)) return;
     if (page === currentPage) window.scrollTo(0, 0);
@@ -449,7 +484,10 @@ function QuranPageContent() {
   const handleNavigateToAyah = (surah: number, ayah: number) => {
     if (!pageForAyah(surah, ayah)) return;
     const url = `/quran?ayah=${surah}:${ayah}`;
-    if (window.location.pathname + window.location.search === url) setTarget({ surah, ayah });
+    if (window.location.pathname + window.location.search === url) {
+      setActiveAyah({surah, ayah});
+      setTarget({ surah, ayah });
+    }
     else window.history.pushState(null, '', url);
   };
 
@@ -556,87 +594,7 @@ function QuranPageContent() {
     setShowEnhancedModal(true);
   };
 
-  const handleEnhancedMemorization = async (selections: any[], name: string, description?: string, memorizationLevel?: string, memorizationAge?: number, isBeginner?: boolean) => {
-    try {
-      // If all selections are from the same surah and are adjacent, create a single item
-      const allSameSurah = selections.every(s => s.surah === selections[0].surah);
-      const allAdjacent = selections.length === 1 ||
-        (allSameSurah && selections.every((s, i) =>
-          i === 0 || s.ayahStart === selections[i-1].ayahEnd + 1
-        ));
-
-      if (allSameSurah && allAdjacent) {
-        // Create a single memorization item for adjacent ayahs in the same surah
-        const minAyah = Math.min(...selections.map(s => s.ayahStart));
-        const maxAyah = Math.max(...selections.map(s => s.ayahEnd));
-        const surah = selections[0].surah;
-
-        const memorizationItem = await createMemorizationItem(
-          surah,
-          minAyah,
-          maxAyah,
-          memorizationLevel,
-          undefined, // userTimeZone
-          memorizationAge
-        );
-
-        memorizationItem.name = name;
-        memorizationItem.description = description || '';
-        memorizationItem.tags = [];
-        memorizationItem.isBeginner = isBeginner || false;
-        if (isBeginner) memorizationItem.beginnerStartedAtReview = 0;
-
-        await addMemorizationItem(memorizationItem);
-      } else {
-        // Create separate memorization items for each selection
-        const createdItems = [];
-        for (let i = 0; i < selections.length; i++) {
-          const selection = selections[i];
-          const itemName = selections.length === 1 ? name : `${name} - Part ${i + 1}`;
-          const itemDescription = selections.length === 1 ? description : `${description || ''} (Part ${i + 1})`;
-
-          const memorizationItem = await createMemorizationItem(
-            selection.surah,
-            selection.ayahStart,
-            selection.ayahEnd,
-            memorizationLevel,
-            undefined, // userTimeZone
-            memorizationAge
-          );
-
-          memorizationItem.name = itemName;
-          memorizationItem.description = itemDescription;
-          memorizationItem.tags = [];
-          memorizationItem.isBeginner = isBeginner || false;
-          if (isBeginner) memorizationItem.beginnerStartedAtReview = 0;
-
-          await addMemorizationItem(memorizationItem);
-          createdItems.push(memorizationItem);
-        }
-      }
-
-      // Clear selections and close modal
-      setSelectedAyahs(new Set());
-      setShowEnhancedModal(false);
-      
-      // Refresh memorization items to show the new additions in the UI
-      loadMemorizationItems();
-      
-      // Also immediately update reviews on current page to show highlighting
-      if (pageData) {
-        const updatedReviews = await getReviewsOnCurrentPage(pageData);
-        setReviewsOnCurrentPage(updatedReviews);
-      }
-      
-    } catch (error) {
-      console.error('Error creating enhanced memorization items:', error);
-      throw error;
-    }
-  };
-
-
-
-    const handleRevisionInputSubmit = async () => {
+  const handleRevisionInputSubmit = async () => {
     if (revisionInput.trim()) {
       // Parse the revision input (e.g., "1:1-7" or "Al-Fatiha 1-7")
       const input = revisionInput.trim();
@@ -782,45 +740,6 @@ function QuranPageContent() {
     setRevealedMistakes(new Set());
   }, [currentPage]);
 
-  const getReviewsOnCurrentPage = async (currentPageData: PageData): Promise<ReviewItem[]> => {
-    if (!currentPageData || !currentPageData.ayahs) return [];
-
-    const reviews: ReviewItem[] = [];
-    
-    try {
-      // Use memorization items from optimized hook
-      const allItems = memorizationItems;
-      
-      currentPageData.ayahs.forEach((ayah: any) => {
-        const surahNumber = ayah.surah?.number;
-        const ayahNumber = ayah.numberInSurah;
-        
-        if (surahNumber && ayahNumber) {
-          const item = allItems.find((item: MemorizationItem) => 
-            item.surah === surahNumber && 
-            ayahNumber >= item.ayahStart && 
-            ayahNumber <= item.ayahEnd
-          );
-          
-          // Show ALL memorization items on this page, regardless of completion status
-          // This allows multiple reviews per day - no filtering by nextReview or completedToday
-          if (item) {
-            const reviewItem: ReviewItem = {
-              ...item,
-              currentAyah: { surah: surahNumber, ayah: ayahNumber }
-            };
-            reviews.push(reviewItem);
-          }
-        }
-      });
-      
-      return reviews;
-    } catch (error) {
-      console.error('Error getting reviews on current page:', error);
-      return [];
-    }
-  };
-
   function playAyahAudio(surah: number, ayah: number) {
     if (track?.surah === surah && track.ayah === ayah) {
       setPaused(value => !value);
@@ -836,6 +755,14 @@ function QuranPageContent() {
     setCurrentPage(page);
     setCurrentSurah(verse.surah);
     setCurrentAyah(verse.ayah);
+    setActiveAyah(verse);
+    if (practice && readingLayout === 'continuous') setPractice(verse.surah+':'+verse.ayah);
+    if (readingLayout === 'continuous' && currentPage === page) {
+      const rect = document.getElementById(`ayah-${verse.surah}-${verse.ayah}`)?.getBoundingClientRect();
+      const top = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
+      const bottom = document.querySelector('[data-reader-dock]')?.getBoundingClientRect().top ?? window.innerHeight;
+      if (rect && rect.top >= top && rect.bottom <= bottom) return;
+    }
     setTarget(verse);
   }
 
@@ -888,11 +815,11 @@ function QuranPageContent() {
   };
 
   // Add this guard clause after all hooks
-  if (!isInitialized) return null;
+  if (!isInitialized) return <ReaderPlaceholder/>;
 
   return (
     <TajweedFocus>
-    <div className="reading-surface min-h-screen pb-32">
+    <div data-layout={readingLayout} className="reading-surface min-h-screen">
       {/* Header */}
       <AppHeader 
         pageType="quran"
@@ -908,10 +835,17 @@ function QuranPageContent() {
             surahList={surahList}
             showTranslation={showTranslation}
             onToggleTranslation={() => setShowTranslation(!showTranslation)}
+            readingLayout={readingLayout}
+            onReadingLayoutChange={changeReadingLayout}
             layoutMode={layoutMode}
             onToggleLayout={() => {
               // Prevent switching to spread on mobile screens
               if (isMobile && layoutMode === 'single') return;
+              const page = pageForAyah(currentSurah, currentAyah);
+              if (page) {
+                setCurrentPage(page);
+                setTarget({surah:currentSurah, ayah:currentAyah});
+              }
               setLayoutMode(layoutMode === 'spread' ? 'single' : 'spread');
             }}
             selectedReciter={selectedReciter}
@@ -976,7 +910,8 @@ function QuranPageContent() {
         currentSurah={currentSurah}
         pageData={pageData}
         selectedAyahs={selectedAyahs}
-        onConfirm={handleEnhancedMemorization}
+        items={memorizationItems}
+        onAdded={async () => {setSelectedAyahs(new Set()); await refreshData()}}
         onClose={handleCloseEnhancedModal}
       />
 
@@ -999,9 +934,9 @@ function QuranPageContent() {
           </aside>
         )}
         <div className="min-w-0 flex-1">
-        {pageError ? <div role="alert" className="text-center py-16">
+        {failedPage === currentPage ? <div role="alert" className="text-center py-16">
           <p>Couldn’t load page {currentPage}.</p>
-          <button className="text-primary underline mt-3" onClick={() => setReload(n => n + 1)}>Try again</button>
+          <button className="text-primary underline mt-3" onClick={() => {setFailedPage(undefined); setReload(n => n + 1)}}>Try again</button>
         </div> : <QuranContent
         loading={loading}
         pageData={pageData}
@@ -1021,7 +956,7 @@ function QuranPageContent() {
         onRemoveAyah={handleRemoveAyah}
         onClearSelectedAyahs={handleClearSelectedAyahs}
         onReviewComplete={handleOverallRating}
-        reviewsOnPage={reviewsOnCurrentPage}
+        reviewsOnPage={readerReviews}
         fontSize={fontTargetArabic ? arabicFontSize : translationFontSize}
         arabicFontSize={arabicFontSize}
         translationFontSize={translationFontSize}
@@ -1037,8 +972,18 @@ function QuranPageContent() {
         showWordByWordTooltip={showWordByWordTooltip}
         padding={padding}
         readingLayout={readingLayout}
+        studyOpen={studyOpen}
+        onStudyChange={setStudyOpen}
+        onNavigateToAyah={handleNavigateToAyah}
         activeAyah={activeAyah}
-        onActiveAyahChange={setActiveAyah}
+        onActiveAyahChange={verse => {
+          setActiveAyah(verse);
+          if (verse) {
+            if (track && (track.surah !== verse.surah || track.ayah !== verse.ayah)) setPaused(true);
+            setCurrentAyah(verse.ayah);
+            setCurrentSurah(verse.surah);
+          }
+        }}
         playingAyah={paused ? null : track}
         isPageBookmarked={isPageBookmarked}
         onTogglePageBookmark={handleTogglePageBookmark}

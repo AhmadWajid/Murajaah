@@ -1,4 +1,4 @@
-import { getSurahName } from './quran'
+import { getSurahName, SURAH_NAMES, validateAyahRange } from './quran'
 
 export type ReviewVerse = {surah: number; ayah: number}
 export type ReviewRange = {surah: number; surahName: string; ayahStart: number; ayahEnd: number}
@@ -15,4 +15,19 @@ export function reviewRanges(verses: ReviewVerse[]) {
     }
   }
   return ranges
+}
+
+const normalize = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\p{M}ـ\s’'\-]/gu, '').replace(/ٱ/g, 'ا')
+
+export function reviewSearch(query: string) {
+  const input = query.trim().replace(/[٠-٩۰-۹]/g, ch => String(ch.charCodeAt(0) & 15))
+  const match = input.match(/^(.+?)\s*:\s*(\d+)(?:\s*[-–]\s*(\d+))?$/)
+  const name = normalize(match?.[1] ?? input)
+  const start = Number(match?.[2])
+  const end = Number(match?.[3] ?? start)
+  return Object.values(SURAH_NAMES).filter(s => {
+    if (match && !validateAyahRange(s.number, start, end)) return false
+    return /^\d+$/.test(name) ? s.number === Number(name) :
+      [s.name, s.nameArabic, s.nameTranslation].some(text => normalize(text).includes(name))
+  }).map(s => ({surah: s.number, surahName: s.name, ayahStart: match ? start : 1, ayahEnd: match ? end : s.ayahCount}))
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import LoadingPlaceholder from './LoadingPlaceholder';
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -202,10 +203,7 @@ export function QuranPage({ className = '' }: QuranPageProps) {
       <Card className="min-h-[800px]">
         <CardContent className="p-8">
           {loading ? (
-            <div className="flex items-center justify-center h-64">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-              <span className="ml-2">Loading page...</span>
-            </div>
+            <LoadingPlaceholder view="reader"/>
           ) : (
             <div className="space-y-2">
               {pageLayout.map(renderLine)}

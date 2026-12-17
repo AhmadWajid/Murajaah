@@ -811,18 +811,17 @@ input[type="number"] {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
 }
 
-/* ─── Loading skeleton — branded shimmer ─── */
-@keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+/* Cached navigations finish before the placeholders appear. */
+@keyframes loading-appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
-
-.loading-shimmer {
-  background: linear-gradient(90deg, var(--muted) 25%, color-mix(in oklch, var(--muted) 70%, var(--accent) 8%) 50%, var(--muted) 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.5s infinite;
+.loading-placeholder {
+  animation: loading-appear 160ms ease-out 140ms backwards;
 }
-
+@media (prefers-reduced-motion: reduce) {
+  .loading-placeholder { animation-duration: 0s; }
+}
 
 /* ─── Tajweed rule hit-area ───
    Combining-mark segments (ـٰ ۥ ّ etc.) have near-zero width, so the
@@ -857,6 +856,8 @@ button:not(:disabled) { cursor:pointer }
 .reader-toolbar, .reader-layout {
   max-width:1480px; margin:auto; display:flex; align-items:flex-start;
 }
+.reading-surface[data-layout=continuous] { background:var(--card) }
+.reading-surface[data-layout=verse] { padding-bottom:8rem }
 .reading-surface { --index-width:310px; --player-height:0px }
 .reader-toolbar { position:relative; padding:9px 24px; gap:20px; align-items:center }
 .reader-tools, .reader-pager, .reader-pager button { display:flex; align-items:center; justify-content:center }
@@ -926,7 +927,7 @@ button:not(:disabled) { cursor:pointer }
 }
 
 .reader-word { white-space:nowrap !important; border-radius:4px; cursor:pointer }
-.reader-word:hover, .reader-word:focus-visible { background:var(--secondary) }
+.reader-word[role=button]:hover, .reader-word:focus-visible { background:var(--secondary) }
 @media(max-width:360px) {
   header nav[aria-label="Main"] a { padding-inline:5px }
   header > div:first-child { padding-inline:7px; gap:3px }

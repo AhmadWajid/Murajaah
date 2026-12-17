@@ -1,5 +1,6 @@
 'use client'
 
+import { createPortal } from 'react-dom'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Eye, EyeOff, Info, Maximize2 } from 'lucide-react'
 import { adjacentVerse } from '@/lib/recitationControls'
@@ -11,6 +12,7 @@ import { alignReaderText } from '@/lib/readerAlignment'
 import styles from './MemorizeAyah.module.css'
 
 interface Props {
+  inline?: { controls: HTMLElement; marker: React.ReactNode }
   id: string
   surah: number
   ayah: number
@@ -43,6 +45,13 @@ export default function MemorizeAyah(props: Props) {
   }, [ref, surah, supported, text, words, retry])
 
   const loading = supported && !study && !failed
+  const retryNotice = failed && <p role="status" className="text-sm text-muted-foreground">Phrase data unavailable.{' '}
+    <button className="underline" onClick={() => { setFailed(false); setRetry(n => n+1) }}>Retry</button>
+  </p>
+  if (props.inline) return <>
+    <Practice {...props} study={study} loading={loading} />
+    {failed && createPortal(retryNotice, props.inline.controls)}
+  </>
   return <section className={styles.panel} id={id} aria-label={'Memorize ' + ref}
     onClick={event => event.stopPropagation()}
     onKeyDown={event => {
@@ -50,14 +59,12 @@ export default function MemorizeAyah(props: Props) {
       if (event.key === 'Escape') close()
     }}>
     <Practice {...props} study={study} loading={loading} />
-    {failed && <p role="status" className="text-sm text-muted-foreground">Phrase data unavailable.{' '}
-      <button className="underline" onClick={() => { setFailed(false); setRetry(n => n+1) }}>Retry</button>
-    </p>}
+    {retryNotice}
   </section>
 }
 
 function Practice({ surah, ayah, text, words, arabicSize, englishSize, translation, initiallyHidden,
-  navigate, study, loading, id }: Props & { study: Study | null; loading: boolean }) {
+  inline, navigate, study, loading, id }: Props & { study: Study | null; loading: boolean }) {
   const [step, setStep] = useState(0)
   const [whole, setWhole] = useState(initiallyHidden)
   const [selected, setSelected] = useState(0)
@@ -105,10 +112,11 @@ function Practice({ surah, ayah, text, words, arabicSize, englishSize, translati
   }
   const hidden = revealed !== null
   const multiple = chunks.length > 1
-  const arabic = useRef<HTMLDivElement>(null)
+  const arabic = useRef<HTMLSpanElement>(null)
   const controls = useRef<HTMLDivElement>(null)
   const follow = useRef<'phrase' | 'word' | null>(null)
   const details = useRef<HTMLDivElement>(null)
+  const translationBox = useRef<HTMLDivElement>(null)
   const showDetails = useRef(false)
   const next = adjacentVerse({surah, ayah}, 1)
   const from = whole || step === 0 ? study?.from : null
@@ -128,23 +136,37 @@ function Practice({ surah, ayah, text, words, arabicSize, englishSize, translati
     const el = details.current
     if (!el) return
     const bounds = el.getBoundingClientRect()
-    const top = readingTop()
-    const space = top + 48
-    const delta = Math.min(bounds.bottom - window.innerHeight + 18, bounds.top - space)
-    if (delta > 0) window.scrollBy({top: delta,
+    const region = inline?.controls.getBoundingClientRect()
+    const space = (region?.top ?? readingTop()) + 48
+    const delta = Math.min(bounds.bottom - (region?.bottom ?? window.innerHeight) + 18, bounds.top - space)
+    if (delta > 0) (inline?.controls ?? window).scrollBy({top: delta,
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'})
   }, [drawer])
+
+  // Keep a long translation aligned with the active phrase inside its own pane.
+  useLayoutEffect(() => {
+    const box = translationBox.current
+    if (!inline || !box || box.scrollHeight <= box.clientHeight) return
+    const match = box.querySelector('[data-tone=word]') ?? box.querySelector('[data-tone]')
+    if (!match) return
+    const bounds = box.getBoundingClientRect()
+    const line = match.getBoundingClientRect()
+    if (line.top < bounds.top || line.bottom > bounds.bottom) {
+      box.scrollBy({top: line.top - bounds.top - 6, behavior:'instant'})
+    }
+  }, [inline, position, step, translation, alignment])
 
   // Only follow deliberate steps that leave the visible reading area.
   // Opening study or selecting a word should never recenter the reader.
   useLayoutEffect(() => {
     if (!follow.current) return
-    const selector = follow.current === 'word' ? '[aria-pressed="true"]' : '[data-phrase]'
+    const selector = follow.current === 'word' ? '.reader-word[aria-pressed="true"]' : '[data-phrase]'
     follow.current = null
     const active = arabic.current?.querySelectorAll(selector)
     if (!active?.length) return
     const top = readingTop()
-    const bottom = Math.min(controls.current?.getBoundingClientRect().top ?? Infinity, window.innerHeight) - 12
+    const bottom = (inline?.controls.getBoundingClientRect().top ??
+      Math.min(controls.current?.getBoundingClientRect().top ?? Infinity, window.innerHeight)) - 12
     const first = active[0].getBoundingClientRect().top
     const last = active[active.length-1].getBoundingClientRect().bottom
     const delta = first < top ? first - top : last > bottom ? Math.min(first - top, last - bottom) : 0
@@ -192,8 +214,14 @@ function Practice({ surah, ayah, text, words, arabicSize, englishSize, translati
   const previousWord = expanded && match ? adjacentMeaning(-1) : undefined
   const nextWord = expanded && match ? adjacentMeaning(1) : undefined
   const last = step === chunks.length-1
-  const nextAyah = next && (() => navigate(next.surah+':'+next.ayah))
-  return <div onKeyDown={event => {
+  const nextAyah = !inline && next && (() => navigate(next.surah+':'+next.ayah))
+  const passage = <span className={styles.arabic} ref={arabic}>
+    <TajweedAyahText ayahText={text} words={words} surahNumber={surah} ayahNumber={ayah}
+      arabicFontSize={arabicSize} displayMode={inline ? 'inline' : 'block'} endMarker={inline?.marker}
+      practice={{start, end, highlight: !!phrase && multiple, selected: match, revealed}}
+      onStudyWord={!loading && (entry || hidden) ? index => choose(index+1-offset) : undefined} />
+  </span>
+  const studyControls = <div onKeyDown={event => {
     if (event.key === 'Escape' && drawer) {
       event.stopPropagation()
       setDrawer(null)
@@ -203,21 +231,15 @@ function Practice({ surah, ayah, text, words, arabicSize, englishSize, translati
     }
   }}>
     <div>
-      <div className={`text-right ${styles.arabic}`} ref={arabic}>
-        <TajweedAyahText ayahText={text} words={words} surahNumber={surah} ayahNumber={ayah}
-          arabicFontSize={arabicSize}
-          practice={{start, end, highlight: !!phrase && multiple, selected: match, revealed}}
-          onStudyWord={!loading && (entry || hidden) ? index => choose(index+1-offset) : undefined} />
-      </div>
-
-      {translation && <AyahTranslation size={englishSize}>
+      {!inline && <div className="text-right">{passage}</div>}
+      {translation && <div ref={translationBox} className={inline ? styles.translation : undefined}><AyahTranslation size={englishSize}>
         {highlights.map(({start, end, color}, i) =>
           <span key={start}>
             {translation.slice(highlights[i-1]?.end ?? 0, start)}
             <span className={styles.tint} data-tone={color}>{translation.slice(start, end)}</span>
           </span>)}
         {translation.slice(highlights[highlights.length-1]?.end ?? 0)}
-      </AyahTranslation>}
+      </AyahTranslation></div>}
 
       <div className={styles.guide} ref={controls}>
         {entry && english && match && !hidden && (expanded || match.quranCom || !alignment) &&
@@ -323,4 +345,13 @@ function Practice({ surah, ayah, text, words, arabicSize, englishSize, translati
       </details>}
     </div>}
   </div>
+  if (!inline) return studyControls
+  return <>
+    {passage}
+    {createPortal(
+      <section id={id} className={styles.panel} aria-label={'Memorize '+surah+':'+ayah}
+        onClick={e => e.stopPropagation()}>{studyControls}</section>,
+      inline.controls
+    )}
+  </>
 }

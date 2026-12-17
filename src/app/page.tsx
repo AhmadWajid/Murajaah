@@ -1,23 +1,23 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback, useTransition, useRef } from 'react';
+import { useState, useEffect, useMemo, useCallback, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { getAllMemorizationItems, updateMemorizationItem, removeMemorizationItem, cleanupDuplicateItems, getMistakesList, removeMistake, addMemorizationItem, batchUpdateMemorizationItems, saveReviewSettings as saveReviewSettingsDb, getBookmarks, removeBookmark, Bookmark as BookmarkType } from '@/lib/storageService';
+import { getAllMemorizationItems, updateMemorizationItem, removeMemorizationItem, getMistakesList, removeMistake, replaceReviewRange, saveReviewSettings as saveReviewSettingsDb, getBookmarks, removeBookmark, Bookmark as BookmarkType } from '@/lib/storageService';
 import { MistakeData } from '@/lib/storageService';
 import { generateMemorizationId, getTodayISODate } from '@/lib/utils';
-import { MemorizationItem, updateInterval, updateIntervalWithSettings, resetDailyCompletions, getDueItems, getUpcomingReviews, createMemorizationItem } from '@/lib/spacedRepetition';
-import { ReviewSettings, getReviewSettings, saveReviewSettings, previewIntervals, ALGORITHM_INFO, AlgorithmType, DEFAULT_SETTINGS, REVIEW_SETTINGS_EVENT } from '@/lib/reviewAlgorithms';
-import { formatAyahRange, formatAyahRangeArabic, getSurahName, getSurahNameArabic } from '@/lib/quran';
-import { pageReferences, pageForAyah, surahList } from '@/lib/readerIndex';
+import { MemorizationItem, updateInterval, resetDailyCompletions, getDueItems } from '@/lib/spacedRepetition';
+import { ReviewSettings, getReviewSettings, saveReviewSettings, ALGORITHM_INFO, AlgorithmType, DEFAULT_SETTINGS, REVIEW_SETTINGS_EVENT } from '@/lib/reviewAlgorithms';
+import { formatAyahRange, getAyahCount, validateAyahRange, getSurahName, getSurahNameArabic } from '@/lib/quran';
+import { getRukuRange } from '@/lib/rukuService';
+import AyahRangeFields from '@/components/AyahRangeFields';
+import { rukuStarts, pageReferences, pageForAyah, surahList } from '@/lib/readerIndex';
 import { loadLastPage } from '@/lib/storageService';
-import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { ChevronDown, ChevronRight, Trash2, CheckCircle, Edit, Loader2, X, AlertTriangle, Calendar, Clock, BookOpen, Target, MoreVertical, Zap, Settings, Sparkles, GraduationCap, BookPlus, Bookmark } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { ChevronDown, ChevronRight, Trash2, CheckCircle, Edit, X, BookOpen, MoreVertical, Zap, Settings, Sparkles, GraduationCap, BookPlus, Bookmark } from 'lucide-react';
+import LoadingPlaceholder from '@/components/LoadingPlaceholder';
 import AppHeader from '@/components/AppHeader';
-import ReviewCard from '@/components/ReviewCard';
+import ReviewRatingDialog from '@/components/ReviewRatingDialog';
 import EnhancedMemorizationModal from '@/components/EnhancedMemorizationModal';
 import {
   AlertDialog,
@@ -34,285 +34,86 @@ import {
   DialogContent,
   DialogDescription,
   DialogHeader,
+  DialogTrigger,
   DialogTitle,
 } from '@/components/ui/dialog';
 import React from 'react';
 import { SYNC_DATA_EVENT } from '@/lib/syncClient';
 
-interface GroupedItems {
-  [date: string]: MemorizationItem[];
-}
-
-/* ─── ReviewRow — one passage with a primary "Review" button + overflow menu ─── */
-function ReviewRow({
-  item,
-  isDone,
-  isOverdue,
-  compact = false,
-  onReview,
-  onQuickRate,
-  onEdit,
-  onDelete,
-}: {
+function ReviewRow({ item, isDone, onQuickRate, onEdit, onDelete, showDate }: {
   item: MemorizationItem;
   isDone: boolean;
-  isOverdue: boolean;
-  compact?: boolean;
-  onReview: () => void;
+  showDate?: boolean;
   onQuickRate: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [menuPos, setMenuPos] = useState({ top: 0, left: 0 });
-  const menuBtnRef = useRef<HTMLButtonElement>(null);
-  const englishName = getSurahName(item.surah);
-  const arabicName = getSurahNameArabic(item.surah);
-  const ayahLabel = item.ayahStart === item.ayahEnd ? `Ayah ${item.ayahStart}` : `Ayahs ${item.ayahStart}-${item.ayahEnd}`;
-  const todayISO = getTodayISODate();
-  const isUpcoming = !isDone && item.nextReview > todayISO;
-  // Compare calendar dates in UTC so daylight-saving changes do not shift the day count.
-  const daysUntilReview = Math.round((Date.parse(item.nextReview) - Date.parse(todayISO)) / 86400000);
-  const upcomingLabel = daysUntilReview === 1 ? 'Tomorrow' : daysUntilReview === 0 ? 'Today' : daysUntilReview > 1 ? `In ${daysUntilReview} days` : 'Overdue';
-  const nextReviewDate = new Date(`${item.nextReview}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  const name = getSurahName(item.surah);
+  const range = item.ayahStart === item.ayahEnd ? `Ayah ${item.ayahStart}` : `Ayahs ${item.ayahStart}–${item.ayahEnd}`;
+  const days = Math.round((Date.parse(item.nextReview) - Date.parse(getTodayISODate())) / 86400000);
+  const date = new Date(item.nextReview+'T12:00:00').toLocaleDateString(undefined, {month:'short', day:'numeric'});
+  const due = days < 0 ? 'Due '+date : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : date;
+  const action = isDone || days > 0 ? 'Practice' : 'Review';
+  const url = '/quran?review='+encodeURIComponent(item.id);
+  const menuAction = 'flex items-center gap-3 w-full rounded-lg px-3 min-h-12 text-sm font-medium hover:bg-secondary';
 
   return (
-    <div
-      className={`flex items-center gap-3 ${compact ? 'px-4 py-2.5' : 'p-4'} bg-card transition-colors ${
-        isDone ? 'border-l-4 border-l-success' : isOverdue ? 'border-l-4 border-l-destructive' : ''
-      } hover:bg-muted/30`}
-    >
-      {/* Surah number badge */}
-      <div
-        className={`w-9 h-9 rounded-[var(--radius)] flex items-center justify-center flex-shrink-0 font-bold text-sm ${
-          isDone ? 'bg-success/15 text-success' : isUpcoming ? 'bg-muted text-muted-foreground' : isOverdue ? 'bg-destructive/15 text-destructive' : 'bg-accent/15 text-accent'
-        }`}
-      >
-        {item.surah}
-      </div>
-
-      {/* Passage info — clickable to open in Quran */}
-      <button
-        onClick={onReview}
-        className="flex-1 min-w-0 text-left hover:opacity-80 transition-opacity"
-        title="Open in Quran"
-      >
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span className="font-semibold text-sm text-foreground">{englishName}</span>
-          <span className={`font-arabic ${isUpcoming ? 'text-muted-foreground' : 'text-accent'} text-base flex-shrink-0`} dir="rtl">{arabicName}</span>
-        </div>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          {ayahLabel} · Every {item.interval} {item.interval === 1 ? 'day' : 'days'} · {item.reviewCount} {item.reviewCount === 1 ? 'review' : 'reviews'}
-          {item.isBeginner && (isUpcoming || isDone) && ' · Learning'}
-        </p>
-        {(isUpcoming || isDone) && (
-          <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground mt-1.5">
-            <Calendar className="w-3 h-3" aria-hidden="true" />
-            <span>Next review: {upcomingLabel} · <time dateTime={item.nextReview}>{nextReviewDate}</time></span>
+    <div className="flex items-center bg-card transition-colors hover:bg-secondary/40">
+      <Link href={url} aria-label={action+' '+name+', '+range}
+        className="group flex items-center flex-1 min-w-0 gap-3 sm:gap-4 pl-3 sm:pl-5 py-4 pr-1 focus-visible:outline-primary focus-visible:-outline-offset-2">
+        <span className="size-10 shrink-0 grid place-items-center rounded-full bg-secondary font-semibold text-primary text-sm">
+          {item.surah}
+        </span>
+        <span className="flex-1 min-w-0">
+          <span className="flex items-center gap-2.5 font-semibold">
+            {name}
+            <span lang="ar" dir="rtl" className="hidden sm:inline font-arabic text-lg font-normal text-primary">{getSurahNameArabic(item.surah)}</span>
           </span>
-        )}
-        {/* Status badge */}
-        {isDone ? (
-          <span className="inline-flex items-center gap-1 mt-1.5 text-xs font-semibold text-success bg-success/15 px-2 py-1 rounded-[var(--radius-sm)] flex-shrink-0">
-            <CheckCircle className="w-3 h-3" />
-            Done
+          <span className="block mt-0.5 text-muted-foreground text-sm">
+            {range}{showDate && <> · <time dateTime={item.nextReview}>{due}</time></>}
           </span>
-        ) : !isUpcoming ? (
-          <span className="flex flex-wrap items-center gap-1.5 mt-1.5">
-            {item.isBeginner && (
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent bg-accent/15 px-2 py-1 rounded-[var(--radius-sm)]">
-                <GraduationCap className="w-3 h-3" />
-                Learning
-              </span>
-            )}
-            <span className={`text-xs font-semibold px-2 py-1 rounded-[var(--radius-sm)] ${
-              isOverdue ? 'text-destructive bg-destructive/15' : 'text-accent bg-accent/15'
-            }`}>
-              {isOverdue ? 'Overdue' : 'Due now'}
-            </span>
-          </span>
-        ) : null}
-
-      </button>
-
-      {/* Primary action: Review */}
-      {!isDone && (
-        <Button size="sm" variant={isUpcoming ? 'outline' : 'default'} onClick={onReview} className="h-8 px-3 text-xs flex-shrink-0">
-          {isUpcoming ? 'Practice' : 'Review'}
-        </Button>
-      )}
-
-      {/* Overflow menu for secondary actions */}
-      <div className="relative flex-shrink-0">
-        <button
-          ref={menuBtnRef}
-          className="w-8 h-8 flex items-center justify-center rounded-[var(--radius-sm)] hover:bg-muted transition-colors"
-          onClick={() => {
-            if (!menuOpen && menuBtnRef.current) {
-              const rect = menuBtnRef.current.getBoundingClientRect();
-              const menuWidth = 176; // w-44 = 11rem = 176px
-              const left = Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8);
-              setMenuPos({ top: rect.bottom + 4, left: Math.max(8, left) });
-            }
-            setMenuOpen(!menuOpen);
-          }}
-          aria-label="More actions"
-          type="button"
-        >
-          <MoreVertical className="w-4 h-4 text-muted-foreground" />
-        </button>
-        {menuOpen && (
-          <>
-            <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
-            <div
-              className="fixed z-50 w-44 panel-surface rounded-[var(--radius-md)] p-1 animate-popover shadow-lg"
-              style={{
-                top: menuPos.top,
-                left: menuPos.left,
-              }}
-            >
-              {!isDone && (
-                <button
-                  className="flex w-full items-center gap-2.5 rounded-[var(--radius-sm)] px-3 py-2 text-sm hover:bg-secondary transition-colors"
-                  onClick={() => { setMenuOpen(false); onQuickRate(); }}
-                >
-                  <Zap className="w-4 h-4 text-accent" />
-                  Quick Rate
-                </button>
-              )}
-              <button
-                className="flex w-full items-center gap-2.5 rounded-[var(--radius-sm)] px-3 py-2 text-sm hover:bg-secondary transition-colors"
-                onClick={() => { setMenuOpen(false); onEdit(); }}
-              >
-                <Edit className="w-4 h-4 text-muted-foreground" />
-                Edit
-              </button>
-              <button
-                className="flex w-full items-center gap-2.5 rounded-[var(--radius-sm)] px-3 py-2 text-sm text-destructive hover:bg-destructive/10 transition-colors"
-                onClick={() => { setMenuOpen(false); onDelete(); }}
-              >
-                <Trash2 className="w-4 h-4" />
-                Delete
-              </button>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/* ─── QuickReviewModal — rate recall without opening the Quran ─── */
-function QuickReviewModal({
-  item,
-  onClose,
-  onSubmit,
-}: {
-  item: MemorizationItem;
-  onClose: () => void;
-  onSubmit: (rating: 'easy' | 'medium' | 'hard') => void;
-}) {
-  const englishName = getSurahName(item.surah);
-  const arabicName = getSurahNameArabic(item.surah);
-  const ayahLabel = item.ayahStart === item.ayahEnd ? `Ayah ${item.ayahStart}` : `Ayahs ${item.ayahStart}-${item.ayahEnd}`;
-
-  // Get intervals from the selected algorithm
-  const settings = getReviewSettings();
-  const intervals = previewIntervals(item, settings);
-  const beginnerActive = item.isBeginner === true;
-
-  const ratingOptions: { rating: 'easy' | 'medium' | 'hard'; label: string; desc: string; color: string; bg: string; border: string }[] = [
-    { rating: 'easy', label: 'Easy', desc: 'Remembered it perfectly', color: 'text-success', bg: 'bg-success/15', border: 'hover:border-success/30 hover:bg-success/[0.04]' },
-    { rating: 'medium', label: 'Medium', desc: 'Recalled unaided with effort', color: 'text-accent', bg: 'bg-accent/15', border: 'hover:border-accent/30 hover:bg-accent/[0.04]' },
-    { rating: 'hard', label: 'Hard', desc: 'Needed help or forgot', color: 'text-warning', bg: 'bg-warning/15', border: 'hover:border-warning/30 hover:bg-warning/[0.04]' },
-  ];
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-overlay"
-      style={{ background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)' }}
-    >
-      <div className="bg-card text-card-foreground rounded-[var(--radius-2xl)] w-full max-w-md shadow-2xl border border-border flex flex-col animate-fade-in-up overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-[var(--radius)] bg-accent/15 flex items-center justify-center flex-shrink-0">
-              <Zap className="w-4 h-4 text-accent" />
-            </div>
-            <div className="min-w-0">
-              <h3 className="text-base font-bold font-serif-header text-foreground leading-tight">Quick Rate</h3>
-              <div className="flex items-center gap-2 mt-0.5">
-                <span className="text-sm text-foreground font-medium truncate">{englishName}</span>
-                <span className="font-arabic text-accent text-sm" dir="rtl">{arabicName}</span>
-              </div>
-              <p className="text-xs text-muted-foreground mt-0.5">{ayahLabel} · Every {item.interval} {item.interval === 1 ? 'day' : 'days'} · {item.reviewCount} {item.reviewCount === 1 ? 'review' : 'reviews'}</p>
-              {beginnerActive && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-accent bg-accent/10 px-1.5 py-0.5 rounded-[var(--radius-xs)] mt-1">
-                  <GraduationCap className="w-2.5 h-2.5" />
-                  Beginner mode
-                </span>
-              )}
-            </div>
-          </div>
-          <button
-            className="w-8 h-8 flex items-center justify-center rounded-[var(--radius-sm)] hover:bg-muted transition-colors flex-shrink-0"
-            onClick={onClose}
-            aria-label="Close"
-            type="button"
-          >
-            <X className="h-4 w-4 text-muted-foreground" />
-          </button>
-        </div>
-
-        {/* Body */}
-        <div className="p-5 space-y-3">
-          <div>
-            <p className="text-sm font-medium text-foreground mb-1">How well did you recall this?</p>
-            <p className="text-xs text-muted-foreground">This schedules your next review automatically.</p>
-          </div>
-
-          {ratingOptions.map((opt) => (
-            <button
-              key={opt.rating}
-              onClick={() => onSubmit(opt.rating)}
-              className={`w-full flex items-center justify-between p-3.5 rounded-[var(--radius-lg)] border border-border ${opt.border} transition-colors text-left`}
-            >
-              <div>
-                <div className="font-semibold text-sm text-foreground">{opt.label}</div>
-                <div className="text-xs text-muted-foreground mt-0.5">{opt.desc}</div>
-              </div>
-              <span className={`text-xs font-semibold ${opt.color} ${opt.bg} px-2.5 py-1 rounded-[var(--radius-sm)] flex-shrink-0`}>
-                +{intervals[opt.rating]} {intervals[opt.rating] === 1 ? 'day' : 'days'}
-              </span>
-            </button>
-          ))}
-
-          <div className="pt-3 border-t border-border">
-            <p className="text-xs text-muted-foreground text-center">
-              Want to read first?{' '}
-              <Link href={`/quran?review=${encodeURIComponent(item.id)}`} className="text-accent font-medium hover:underline">
-                Open in Quran →
-              </Link>
-            </p>
-          </div>
-        </div>
-      </div>
+        </span>
+        {isDone && <CheckCircle className="size-4 text-primary" aria-label="Done today" />}
+        <span className="text-sm font-semibold text-primary flex items-center gap-1">
+          <span className="max-[380px]:hidden">{action}</span>
+          <ChevronRight size={18} className="motion-safe:transition-transform group-hover:translate-x-0.5"/>
+        </span>
+      </Link>
+      <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
+        <DialogTrigger className="rounded-lg size-11 sm:mr-2 grid place-items-center hover:bg-muted text-muted-foreground"
+          aria-label={'More actions for '+name+', '+range}>
+          <MoreVertical size={18}/>
+        </DialogTrigger>
+        <DialogContent className="bg-card gap-1 rounded-2xl p-4 sm:max-w-sm max-h-[90dvh] overflow-y-auto">
+          <DialogTitle className="px-3 pt-2 pr-7">{name} · {range}</DialogTitle>
+          <DialogDescription className="px-3 pb-3 pt-1">
+            {item.isBeginner && 'Learning · '}{item.interval === 1 ? 'Daily' : 'Every '+item.interval+' days'} · {item.reviewCount} {item.reviewCount === 1 ? 'review' : 'reviews'}
+            <span className="block mt-1">{days < 0 ? 'Overdue since '+date : 'Next review · '+due}</span>
+            {item.description && <span className="block mt-2 break-words">{item.description}</span>}
+          </DialogDescription>
+          {!isDone && <button className={menuAction} onClick={() => {setMenuOpen(false); onQuickRate()}}><Zap size={18}/>Quick rate</button>}
+          <Link className={menuAction} href={url+'&reader=1'}><BookOpen size={18}/>Open in Quran</Link>
+          <button className={menuAction} onClick={() => {setMenuOpen(false); onEdit()}}><Edit size={18}/>Edit review</button>
+          <button className={menuAction+' text-destructive hover:bg-destructive/10'} onClick={() => {setMenuOpen(false); onDelete()}}><Trash2 size={18}/>Delete review</button>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
 
 interface EditItemFormProps {
   item: MemorizationItem;
-  onSave: (item: MemorizationItem) => void;
+  onSave: (item: MemorizationItem) => Promise<void>;
   onCancel: () => void;
 }
 
 type FamiliarityLevel = 'new' | 'familiar' | 'confident';
 
-const FAMILIARITY_META: Record<FamiliarityLevel, { label: string; age: number; isBeginner: boolean; stability: number; difficulty: number }> = {
-  new:       { label: 'Newly memorized',   age: 0,  isBeginner: true,  stability: 1,   difficulty: 5 },
-  familiar:  { label: 'Somewhat familiar', age: 14, isBeginner: false, stability: 2.3, difficulty: 5 },
-  confident: { label: 'Well memorized',    age: 90, isBeginner: false, stability: 8.3, difficulty: 3 },
+const FAMILIARITY_META: Record<FamiliarityLevel, { age: number; isBeginner: boolean; stability: number; difficulty: number }> = {
+  new:       { age: 0,  isBeginner: true,  stability: 1,   difficulty: 5 },
+  familiar:  { age: 14, isBeginner: false, stability: 2.3, difficulty: 5 },
+  confident: {    age: 90, isBeginner: false, stability: 8.3, difficulty: 3 },
 };
 
 function deriveFamiliarity(item: MemorizationItem): FamiliarityLevel {
@@ -322,256 +123,87 @@ function deriveFamiliarity(item: MemorizationItem): FamiliarityLevel {
 }
 
 function EditItemForm({ item, onSave, onCancel }: EditItemFormProps) {
-  const [formData, setFormData] = useState({
-    surah: item.surah,
-    ayahStart: item.ayahStart,
-    ayahEnd: item.ayahEnd,
-    interval: item.interval,
-    nextReview: item.nextReview,
-    easeFactor: item.easeFactor,
-    isBeginner: item.isBeginner || false,
-    reviewCount: item.reviewCount,
-  });
+  const [surah, setSurah] = useState(item.surah);
+  const [start, setStart] = useState(String(item.ayahStart));
+  const [end, setEnd] = useState(String(item.ayahEnd));
   const [familiarity, setFamiliarity] = useState<FamiliarityLevel>(deriveFamiliarity(item));
-  const [formError, setFormError] = useState<string | null>(null);
-  const wasBeginner = item.isBeginner || false;
-  // String state for number inputs so they can be freely edited
-  const [surahStr, setSurahStr] = useState(String(item.surah));
-  const [ayahStartStr, setAyahStartStr] = useState(String(item.ayahStart));
-  const [ayahEndStr, setAyahEndStr] = useState(String(item.ayahEnd));
-  const [intervalStr, setIntervalStr] = useState(String(item.interval));
-  const [reviewCountStr, setReviewCountStr] = useState(String(item.reviewCount));
+  const [nextReview, setNextReview] = useState(item.nextReview);
+  const [interval, setIntervalDays] = useState(String(item.interval));
+  const [count, setCount] = useState(String(item.reviewCount));
+  const [failed, setFailed] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const valid = validateAyahRange(surah, Number(start), Number(end)) && !!nextReview &&
+    Number(interval) >= 1 && !!count && Number(count) >= 0;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-
-    if (formData.ayahEnd < formData.ayahStart) {
-      setFormError('The "To Ayah" can\'t be before the "From Ayah".');
-      return;
-    }
-    if (formData.surah < 1 || formData.surah > 114) {
-      setFormError('Surah number must be between 1 and 114.');
-      return;
-    }
-    if (formData.ayahStart < 1 || formData.ayahEnd < 1) {
-      setFormError('Ayah numbers must be at least 1.');
-      return;
-    }
-    setFormError(null);
-
-    // Generate new ID if the range has changed
-    const newId = generateMemorizationId(formData.surah, formData.ayahStart, formData.ayahEnd);
-
-    // If the next review date is today or earlier, clear completedToday
-    // so the item shows as due again instead of "Done"
-    const todayISO = getTodayISODate();
-    const isDue = formData.nextReview <= todayISO;
-    const completedToday = isDue ? undefined : item.completedToday;
-
-    // Apply familiarity selection to the item's memory state
+    if (!valid || saving) return;
+    const ayahStart = Number(start), ayahEnd = Number(end);
+    const id = generateMemorizationId(surah, ayahStart, ayahEnd);
     const fam = FAMILIARITY_META[familiarity];
-    const beginnerJustEnabled = fam.isBeginner && !wasBeginner;
-    const beginnerStartedAtReview = beginnerJustEnabled
-      ? formData.reviewCount
-      : fam.isBeginner || familiarity === deriveFamiliarity(item)
-        ? item.beginnerStartedAtReview
-        : undefined;
-
-    onSave({
-      ...item,
-      ...formData,
-      id: newId,
-      completedToday,
-      beginnerStartedAtReview,
-      isBeginner: fam.isBeginner,
-      memorizationAge: fam.age,
-      // Only update stability/difficulty if the user changed familiarity
-      // from what the item already had — don't overwrite values the algorithm
-      // has been building if the user keeps the same level
-      stability: familiarity === deriveFamiliarity(item) ? item.stability : fam.stability,
-      difficulty: familiarity === deriveFamiliarity(item) ? item.difficulty : fam.difficulty,
-    });
-  };
+    const changed = familiarity !== deriveFamiliarity(item);
+    const reviewCount = Number(count);
+    const ruku = getRukuRange(surah, ayahStart, ayahEnd, rukuStarts);
+    setSaving(true);
+    setFailed(false);
+    try {
+      await onSave({
+        ...item, id, surah, ayahStart, ayahEnd, interval: Number(interval), nextReview, reviewCount,
+        rukuStart: ruku.startRuku, rukuEnd: ruku.endRuku, rukuCount: ruku.rukuCount,
+        completedToday: nextReview <= getTodayISODate() ? undefined : item.completedToday,
+        ...(changed && {
+          isBeginner: fam.isBeginner, memorizationAge: fam.age,
+          beginnerStartedAtReview: fam.isBeginner ? reviewCount : undefined,
+          stability: fam.stability, difficulty: fam.difficulty,
+        }),
+      });
+    } catch {
+      setSaving(false);
+      setFailed(true);
+    }
+  }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-        {formError && (
-          <div className="p-3 rounded-[var(--radius-md)] bg-destructive/10 border border-destructive/20 text-sm text-destructive">
-            {formError}
-          </div>
-        )}
-        {/* Ayah Range Section */}
-        <div className="space-y-3">
-          <label className="block text-sm font-medium mb-2">Passage</label>
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs text-muted-foreground mb-1">Surah #</label>
-              <input
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                value={surahStr}
-                onChange={(e) => {
-                  const raw = e.target.value.replace(/[^0-9]/g, '');
-                  setSurahStr(raw);
-                  const v = parseInt(raw);
-                  if (!isNaN(v)) setFormData({ ...formData, surah: v });
-                }}
-                onBlur={() => {
-                  const v = parseInt(surahStr);
-                  if (isNaN(v) || v < 1) { setSurahStr('1'); setFormData({ ...formData, surah: 1 }); }
-                  else if (v > 114) { setSurahStr('114'); setFormData({ ...formData, surah: 114 }); }
-                  else setSurahStr(String(v));
-                }}
-                onFocus={(e) => e.target.select()}
-                className="w-full p-2 border rounded-md text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-muted-foreground mb-1">From Ayah</label>
-              <input
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                value={ayahStartStr}
-                onChange={(e) => {
-                  const raw = e.target.value.replace(/[^0-9]/g, '');
-                  setAyahStartStr(raw);
-                  const v = parseInt(raw);
-                  if (!isNaN(v)) setFormData({ ...formData, ayahStart: v });
-                }}
-                onBlur={() => {
-                  const v = parseInt(ayahStartStr);
-                  if (isNaN(v) || v < 1) { setAyahStartStr('1'); setFormData({ ...formData, ayahStart: 1 }); }
-                  else setAyahStartStr(String(v));
-                }}
-                onFocus={(e) => e.target.select()}
-                className="w-full p-2 border rounded-md text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-muted-foreground mb-1">To Ayah</label>
-              <input
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                value={ayahEndStr}
-                onChange={(e) => {
-                  const raw = e.target.value.replace(/[^0-9]/g, '');
-                  setAyahEndStr(raw);
-                  const v = parseInt(raw);
-                  if (!isNaN(v)) setFormData({ ...formData, ayahEnd: v });
-                }}
-                onBlur={() => {
-                  const v = parseInt(ayahEndStr);
-                  const min = formData.ayahStart || 1;
-                  if (isNaN(v) || v < min) { setAyahEndStr(String(min)); setFormData({ ...formData, ayahEnd: min }); }
-                  else setAyahEndStr(String(v));
-                }}
-                onFocus={(e) => e.target.select()}
-                className="w-full p-2 border rounded-md text-sm"
-              />
-            </div>
-          </div>
+    <form onSubmit={handleSubmit} className="space-y-4 text-sm">
+      <label className="block font-medium">Surah
+        <select value={surah} className="w-full mt-1.5 rounded-xl p-3 border bg-card" onChange={e => {
+          const next = Number(e.target.value);
+          setSurah(next);
+          setStart('1');
+          setEnd(String(getAyahCount(next)));
+        }}>
+          {surahList.map(s => <option key={s.number} value={s.number}>{s.number}. {s.englishName} · {s.numberOfAyahs} ayahs</option>)}
+        </select>
+      </label>
+      <AyahRangeFields surah={surah} start={start} end={end} onChange={(a,b) => {setStart(a); setEnd(b)}}/>
+      <label className="block font-medium">Next review
+        <input className="block w-full mt-1.5 rounded-xl p-3 border bg-card" type="date" required
+          value={nextReview} onChange={e => setNextReview(e.target.value)}/>
+      </label>
+      <div>
+        <h3 className="font-medium mb-2">How well do you know it?</h3>
+        <div className="grid grid-cols-3 rounded-xl p-1 bg-muted">
+          {(Object.keys(FAMILIARITY_META) as FamiliarityLevel[]).map(level =>
+            <button type="button" key={level} aria-pressed={familiarity === level}
+              className="min-h-11 font-medium rounded-lg capitalize text-muted-foreground hover:text-primary aria-pressed:bg-card aria-pressed:shadow-sm aria-pressed:text-primary"
+              onClick={() => setFamiliarity(level)}>{level}</button>)}
         </div>
-
-        <div>
-        <label className="block text-sm font-medium mb-2">Days until next review</label>
-          <input
-            type="text"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            value={intervalStr}
-            onChange={(e) => {
-              const raw = e.target.value.replace(/[^0-9]/g, '');
-              setIntervalStr(raw);
-              const v = parseInt(raw);
-              if (!isNaN(v)) setFormData({ ...formData, interval: v });
-            }}
-            onBlur={() => {
-              const v = parseInt(intervalStr);
-              if (isNaN(v) || v < 1) { setIntervalStr('1'); setFormData({ ...formData, interval: 1 }); }
-              else setIntervalStr(String(v));
-            }}
-            onFocus={(e) => e.target.select()}
-            className="w-full p-2 border rounded-md"
-          />
+      </div>
+      <details className="group">
+        <summary className="flex items-center justify-between cursor-pointer min-h-10 text-primary font-medium">
+          Interval and review history <ChevronDown size={16} className="group-open:rotate-180"/>
+        </summary>
+        <div className="grid grid-cols-2 gap-3 mt-2">
+          <label>Interval in days<input type="number" min={1} required inputMode="numeric" value={interval}
+            className="w-full mt-1 rounded-lg p-3 border" onChange={e => setIntervalDays(e.target.value.replace(/\D/g,''))}/></label>
+          <label>Reviews completed<input type="number" min={0} required inputMode="numeric" value={count}
+            className="w-full mt-1 rounded-lg p-3 border" onChange={e => setCount(e.target.value.replace(/\D/g,''))}/></label>
         </div>
-        <div>
-        <label className="block text-sm font-medium mb-2">Next Review Date</label>
-          <input
-          type="date"
-          value={formData.nextReview}
-          onChange={(e) => setFormData({ ...formData, nextReview: e.target.value })}
-          className="w-full p-2 border rounded-md"
-          />
-        </div>
-        <div>
-        <label className="block text-sm font-medium mb-2">Total reviews completed</label>
-          <input
-            type="text"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            value={reviewCountStr}
-            onChange={(e) => {
-              const raw = e.target.value.replace(/[^0-9]/g, '');
-              setReviewCountStr(raw);
-              const v = parseInt(raw);
-              if (!isNaN(v)) setFormData({ ...formData, reviewCount: Math.max(0, v) });
-            }}
-            onBlur={() => {
-              const v = parseInt(reviewCountStr);
-              if (isNaN(v) || v < 0) { setReviewCountStr('0'); setFormData({ ...formData, reviewCount: 0 }); }
-              else setReviewCountStr(String(v));
-            }}
-            onFocus={(e) => e.target.select()}
-            className="w-full p-2 border rounded-md"
-          />
-          <p className="text-xs text-muted-foreground mt-1">Update this if you reviewed outside the app</p>
-        </div>
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium flex items-center gap-1.5">
-            <BookOpen className="w-3.5 h-3.5 text-accent" />
-            How well do you know this?
-          </label>
-          <div className="grid grid-cols-3 gap-1.5">
-            {(Object.keys(FAMILIARITY_META) as FamiliarityLevel[]).map((level) => {
-              const meta = FAMILIARITY_META[level];
-              const Icon = level === 'new' ? GraduationCap : level === 'familiar' ? BookOpen : CheckCircle;
-              return (
-                <button
-                  key={level}
-                  type="button"
-                  onClick={() => {
-                    setFamiliarity(level);
-                    setFormData({ ...formData, isBeginner: meta.isBeginner });
-                  }}
-                  className={cn(
-                    'flex flex-col items-center gap-1 p-2.5 rounded-[var(--radius-md)] border text-center transition-all',
-                    familiarity === level
-                      ? 'border-accent bg-accent/10 shadow-sm'
-                      : 'border-border bg-muted/20 hover:bg-muted/40',
-                  )}
-                >
-                  <Icon className={cn('w-4 h-4', familiarity === level ? 'text-accent' : 'text-muted-foreground')} />
-                  <span className={cn('text-xs font-semibold leading-tight', familiarity === level ? 'text-foreground' : 'text-foreground/80')}>
-                    {meta.label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <p className="text-[11px] text-muted-foreground">
-            {familiarity === 'new'
-              ? 'Learning mode on — frequent reviews until it sticks.'
-              : familiarity === 'familiar'
-                ? 'Moderate intervals that adapt to your memory.'
-                : 'Longer intervals since you know it well.'}
-          </p>
-        </div>
-      <div className="flex gap-2 pt-4">
-        <Button type="submit" className="flex-1">Save</Button>
-        <Button type="button" variant="outline" onClick={onCancel} className="flex-1">Cancel</Button>
+      </details>
+      {failed && <p role="alert" className="text-destructive">Couldn’t save. Check whether this passage is already scheduled.</p>}
+      <div className="flex gap-3">
+        <Button type="button" variant="ghost" size="xl" onClick={onCancel} disabled={saving}>Cancel</Button>
+        <Button type="submit" className="flex-1" size="xl" disabled={!valid || saving}>{saving ? 'Saving…' : 'Save changes'}</Button>
       </div>
     </form>
   );
@@ -588,10 +220,9 @@ export default function Dashboard() {
   // Data states
   const [items, setItems] = useState<MemorizationItem[]>([]);
   const [dueItems, setDueItems] = useState<MemorizationItem[]>([]);
-  const [upcomingItems, setUpcomingItems] = useState<MemorizationItem[]>([]);
   const [mistakes, setMistakes] = useState<MistakeData[]>([]);
   const [section, setSection] = useState('Today');
-  const [last, setLast] = useState({ page: 1, surah: 1, ayah: 1 });
+  const [last, setLast] = useState<{page:number; surah:number; ayah:number}>();
   useEffect(() => {
     loadLastPage().then(page => {
       const first = pageReferences(page)[0];
@@ -608,9 +239,8 @@ export default function Dashboard() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState<string | null>(null);
   const [showMistakeDeleteConfirm, setShowMistakeDeleteConfirm] = useState<{ surah: number; ayah?: number; deleteAll?: boolean } | null>(null);
   const [reviewingItem, setReviewingItem] = useState<MemorizationItem | null>(null);
-  const [expandedDates, setExpandedDates] = useState<Record<string, boolean>>({});
-  const [collapseAll, setCollapseAll] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [addedIds, setAddedIds] = useState<string[]>([]);
   const [showAddModal, setShowAddModal] = useState(false);
   const [reviewSettings, setReviewSettings] = useState<ReviewSettings>(DEFAULT_SETTINGS);
   const [bookmarks, setBookmarks] = useState<BookmarkType[]>([]);
@@ -641,10 +271,6 @@ export default function Dashboard() {
   // Optimized data loading with caching
   const loadAllData = useCallback(async (showLoading = true) => {
     try {
-      if (showLoading) {
-        setIsLoading(true);
-      }
-      
       // Load data in parallel
       const [allItems, mistakesList] = await Promise.all([
         getAllMemorizationItems(),
@@ -658,11 +284,9 @@ export default function Dashboard() {
       const finalItems = resetItems;
       
       const due = getDueItems(finalItems).filter(item => item.completedToday !== todayISO);
-      const upcoming = getUpcomingReviews(finalItems, 7); // Next 7 days
 
       setItems(finalItems);
       setDueItems(due);
-      setUpcomingItems(upcoming);
       setMistakes(mistakesList);
     } catch (error) {
       console.error('Error loading data:', error);
@@ -698,97 +322,17 @@ export default function Dashboard() {
     return () => clearInterval(interval);
   }, [loadAllData]);
 
-  const getPriorityText = useCallback((item: MemorizationItem) => {
-    const today = getTodayISODate();
-    
-    if (item.nextReview < today) return 'Overdue';
-    if (item.nextReview === today) return 'Due Today';
-    
-    // Calculate days until review for future dates
-    const daysUntilReview = Math.ceil((new Date(item.nextReview).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24));
-    if (daysUntilReview <= 3) return 'Due Soon';
-    return 'Upcoming';
-  }, []);
-
-  // Memoized computed values
-  const getCompletedTodayItems = useMemo(() => {
-    const today = getTodayISODate();
-    return items.filter(item => item.completedToday === today);
-  }, [items]);
-
-  const getUpcomingItemsExcludingCompleted = useMemo(() => {
-    const today = getTodayISODate();
-    return upcomingItems.filter(item => item.completedToday !== today);
-  }, [upcomingItems]);
-
-  const groupItemsByDate = useCallback((items: MemorizationItem[]): GroupedItems => {
-    const grouped: GroupedItems = {};
-    
-    items.forEach(item => {
-      const date = parseLocalDate(item.nextReview).toLocaleDateString();
-      if (!grouped[date]) {
-        grouped[date] = [];
-      }
-      grouped[date].push(item);
-    });
-    
-    // Sort dates
-    return Object.fromEntries(
-      Object.entries(grouped).sort(([a], [b]) => new Date(a).getTime() - new Date(b).getTime())
-    );
-  }, []);
-
   // Helper function to parse ISO date string as local date
   const parseLocalDate = useCallback((isoDateString: string) => {
     const [year, month, day] = isoDateString.split('-').map(Number);
     return new Date(year, month - 1, day); // month - 1 because months are 0-indexed
   }, []);
 
-  const getDateLabel = useCallback((date: string) => {
-    const today = new Date().toLocaleDateString();
-    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toLocaleDateString();
-    
-    if (date === today) return 'Today';
-    if (date === tomorrow) return 'Tomorrow';
-    return date;
-  }, []);
-
-  const handleQuickReview = useCallback(async (item: MemorizationItem, rating: 'easy' | 'medium' | 'hard') => {
-    try {
-      // Optimistic update - update UI immediately
-      const updatedItem = updateInterval(item, rating);
-      
-      // Update local state immediately for better UX
-      setItems(prevItems => 
-        prevItems.map(prevItem => 
-          prevItem.id === item.id ? updatedItem : prevItem
-        )
-      );
-      
-      // Remove from due items (it's completed now)
-      setDueItems(prevDue => prevDue.filter(prevItem => prevItem.id !== item.id));
-      
-      setUpcomingItems(prevUpcoming => 
-        prevUpcoming.map(prevItem => 
-          prevItem.id === item.id ? updatedItem : prevItem
-        )
-      );
-
-      // Save to storage in background
-      await updateMemorizationItem(updatedItem);
-    } catch (error) {
-      console.error('Error updating item:', error);
-      // Reload data on error to ensure consistency
-      await loadAllData(false);
-    }
-  }, [loadAllData]);
-
   const handleDelete = useCallback(async (itemId: string) => {
     try {
       // Optimistic update - remove from UI immediately
       setItems(prevItems => prevItems.filter(item => item.id !== itemId));
       setDueItems(prevDue => prevDue.filter(item => item.id !== itemId));
-      setUpcomingItems(prevUpcoming => prevUpcoming.filter(item => item.id !== itemId));
       
       setShowDeleteConfirm(null);
       
@@ -848,49 +392,15 @@ export default function Dashboard() {
     setEditingItem(item);
   }, []);
 
-  const handleAddFromHome = useCallback(async (selections: any[], name: string, description?: string, _level?: string, memorizationAge?: number, isBeginner?: boolean) => {
-    try {
-      for (const sel of selections) {
-        const memorizationItem = await createMemorizationItem(
-          sel.surah,
-          sel.ayahStart,
-          sel.ayahEnd,
-          undefined,
-          undefined,
-          memorizationAge,
-        );
-        memorizationItem.name = name;
-        memorizationItem.description = description || '';
-        memorizationItem.tags = [];
-        memorizationItem.isBeginner = isBeginner || false;
-        if (isBeginner) memorizationItem.beginnerStartedAtReview = 0;
-        await addMemorizationItem(memorizationItem);
-      }
-      await loadAllData(false);
-    } catch (e) {
-      console.error('Failed to add from home:', e);
-      throw e;
-    }
-  }, [loadAllData]);
-
   const handleSaveEdit = useCallback(async (updatedItem: MemorizationItem) => {
-    try {
-      setEditingItem(null);
-
-      // Save to storage
-      if (editingItem && updatedItem.id !== editingItem.id) {
-        await addMemorizationItem(updatedItem);
-        await removeMemorizationItem(editingItem.id);
-      } else {
-        await updateMemorizationItem(updatedItem);
-      }
-
-      // Reload all data to ensure due items and sorting are correct
-      await loadAllData(false);
-    } catch (error) {
-      console.error('Error saving edit:', error);
-      await loadAllData(false);
+    if (!editingItem) return;
+    if (updatedItem.id !== editingItem.id) {
+      await replaceReviewRange(editingItem.id, updatedItem);
+    } else {
+      await updateMemorizationItem(updatedItem);
     }
+    setEditingItem(null);
+    await loadAllData(false);
   }, [editingItem, loadAllData]);
 
   const handleCancelEdit = useCallback(() => {
@@ -949,75 +459,26 @@ export default function Dashboard() {
     });
   }, [items]);
 
-  // Helper to determine if a date is today
-  const isDateToday = useCallback((date: string) => date === todayISO, [todayISO]);
-
-  // Helper to determine if a date is overdue
-  const isDateOverdue = useCallback((date: string) => date < todayISO, [todayISO]);
-
-  // Effect to collapse/expand all groups when collapseAll changes
-  useEffect(() => {
-    const newState: Record<string, boolean> = {};
-    Object.keys(groupedByDate).forEach(date => {
-      newState[date] = !collapseAll; // ON = expanded, OFF = collapsed
-    });
-    setExpandedDates(newState);
-  }, [collapseAll, items, groupItemsByDate]);
-
-  // Group sortedItems by nextReview date
-  const groupedByDate = useMemo(() => {
-    const grouped: Record<string, typeof sortedItems> = {};
-    sortedItems.forEach(item => {
-      if (!grouped[item.nextReview]) grouped[item.nextReview] = [];
-      grouped[item.nextReview].push(item);
-    });
-    return grouped;
-  }, [sortedItems]);
-
-  // Helper to toggle expand/collapse
-  const toggleDateExpand = useCallback((date: string) => {
-    setExpandedDates(prev => ({ ...prev, [date]: !prev[date] }));
-  }, []);
-
-  // Loading state
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-background">
-        <AppHeader pageType="home" />
-        <main className="container mx-auto px-4 py-6">
-          <div className="flex items-center justify-center min-h-[400px]">
-            <div className="text-center">
-              <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
-              <p className="text-muted-foreground">Loading your memorization data...</p>
-            </div>
-          </div>
-        </main>
-      </div>
-    );
-  }
+  const todayList = addedIds.length
+    ? [...dueItems].sort((a,b) => Number(addedIds.includes(b.id)) - Number(addedIds.includes(a.id)))
+    : dueItems;
 
   return (
     <div className="min-h-screen bg-background">
       <AppHeader pageType="home" onRefresh={refreshData} />
 
       <main className="mx-auto max-w-4xl px-4 py-6 sm:py-10">
-        {isRefreshing && (
-          <div className="fixed top-20 right-4 z-50 bg-card border border-border rounded-[var(--radius)] shadow-lg px-3 py-2 flex items-center gap-2">
-            <Loader2 className="h-4 w-4 animate-spin text-accent" />
-            <span className="text-sm">Refreshing…</span>
-          </div>
-        )}
-
+        {isRefreshing && <span role="status" className="sr-only">Refreshing reviews</span>}
         <div className="flex items-center justify-between mb-5">
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">My reviews</h1>
+          <h1 className="text-xl min-[360px]:text-2xl sm:text-3xl font-semibold tracking-tight">My reviews</h1>
           <div className="flex items-center gap-2">
-            <button className="reader-tool" onClick={() => setShowSettings(true)} aria-label="Review settings" title="Review settings">
+            <button className="reader-tool h-11" onClick={() => setShowSettings(true)} aria-label="Review settings" title="Review settings">
               <Settings size={18}/><span className="hidden sm:inline">Settings</span>
             </button>
-            <Button onClick={() => setShowAddModal(true)}><BookPlus/>Add review</Button>
+            <Button size="lg" className="max-[360px]:px-2" onClick={() => setShowAddModal(true)}><BookPlus className="max-[360px]:hidden"/>Add review</Button>
           </div>
         </div>
-        <Link href={`/quran?ayah=${last.surah}:${last.ayah}`}
+        <Link href={last ? `/quran?ayah=${last.surah}:${last.ayah}` : '/quran'}
           className="relative overflow-hidden flex items-center justify-between bg-[#104e42] text-white rounded-2xl px-6 py-7 sm:px-9 sm:py-8 group">
           <svg aria-hidden="true" className="absolute right-0 top-0 h-full w-1/2 opacity-30" width="100%" height="100%">
             <defs><pattern id="tile" width="82" height="82" patternUnits="userSpaceOnUse">
@@ -1027,11 +488,11 @@ export default function Dashboard() {
           </svg>
           <div className="relative">
             <span className="flex items-center gap-2 text-sm font-medium text-emerald-100"><BookOpen size={17}/>Continue reading</span>
-            <p className="mt-3 text-3xl sm:text-4xl font-serif">{getSurahName(last.surah)}</p>
-            <p className="mt-2 text-sm text-emerald-50">Ayah {last.surah}:{last.ayah} · Page {last.page}</p>
+            <p className="mt-3 text-3xl sm:text-4xl font-serif">{last ? getSurahName(last.surah) : 'Quran'}</p>
+            <p className="mt-2 text-sm text-emerald-50">{last ? `Ayah ${last.surah}:${last.ayah} · Page ${last.page}` : '\u00a0'}</p>
           </div>
           <div className="relative flex items-center gap-5">
-            <span className="hidden sm:inline font-arabic text-4xl" lang="ar" dir="rtl">{getSurahNameArabic(last.surah)}</span>
+            <span className="hidden sm:inline font-arabic text-4xl" lang="ar" dir="rtl">{last && getSurahNameArabic(last.surah)}</span>
             <span className="size-10 bg-white text-[#104e42] rounded-full grid place-items-center group-hover:translate-x-1 transition-transform"><ChevronRight size={20}/></span>
           </div>
         </Link>
@@ -1039,32 +500,24 @@ export default function Dashboard() {
           {['Today','Passages','Mistakes','Bookmarks'].map((label,i) =>
             <button key={label} aria-pressed={section === label} onClick={() => setSection(label)}
               className="border-b-2 border-transparent aria-pressed:border-primary aria-pressed:text-primary text-xs sm:text-sm font-semibold text-muted-foreground py-3">
-              {label}<span className="hidden sm:inline ml-2 text-xs font-medium">{[dueItems.length, items.length, mistakes.length, bookmarks.length][i]}</span>
+              {label}<span className="hidden sm:inline ml-2 text-xs font-medium">{!isLoading && [dueItems.length, items.length, mistakes.length, bookmarks.length][i]}</span>
             </button>
           )}
         </div>
 
-        {/* ─── Due Now (primary section) ─── */}
-        {section === 'Today' && dueItems.length > 0 && (
+        {isLoading && <LoadingPlaceholder view="dashboard"/>}
+        {((section === 'Today' && dueItems.length > 0) || (section === 'Passages' && items.length > 0)) && (
           <section className="mb-8">
-            <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Due Now</h2>
-            <div className="space-y-2.5">
-              {dueItems.map((item) => {
-                const isDone = item.completedToday === todayISO;
-                const isOverdue = item.nextReview < todayISO;
-                return (
-                  <ReviewRow
-                    key={item.id}
-                    item={item}
-                    isDone={isDone}
-                    isOverdue={isOverdue}
-                    onReview={() => router.push(`/quran?review=${encodeURIComponent(item.id)}`)}
-                    onQuickRate={() => setReviewingItem(item)}
-                    onEdit={() => handleEdit(item)}
-                    onDelete={() => setShowDeleteConfirm(item.id)}
-                  />
-                );
-              })}
+            <h2 className="mb-3 text-lg font-semibold">{section === 'Today' ? 'Ready to review' : 'All passages'}</h2>
+            <div className="divide-y rounded-2xl border overflow-hidden">
+              {(section === 'Today' ? todayList : sortedItems).map(item =>
+                <ReviewRow key={item.id} item={item} isDone={item.completedToday === todayISO}
+                  showDate={section === 'Passages'}
+                  onQuickRate={() => setReviewingItem(item)}
+                  onEdit={() => handleEdit(item)}
+                  onDelete={() => setShowDeleteConfirm(item.id)}
+                />
+              )}
             </div>
           </section>
         )}
@@ -1190,35 +643,6 @@ export default function Dashboard() {
           </section>
         )}
 
-        {/* ─── All Passages (sorted by next review date) ─── */}
-        {section === 'Passages' && items.length > 0 && (
-          <section className="mb-8">
-            <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">
-              All Passages ({items.length})
-            </h2>
-            <div className="space-y-2">
-              {[...items]
-                .sort((a, b) => a.nextReview.localeCompare(b.nextReview))
-                .map((item) => {
-                  const isDone = item.completedToday === todayISO;
-                  const isOverdue = item.nextReview < todayISO;
-                  return (
-                    <ReviewRow
-                      key={item.id}
-                      item={item}
-                      isDone={isDone}
-                      isOverdue={isOverdue}
-                      onReview={() => router.push(`/quran?review=${encodeURIComponent(item.id)}`)}
-                      onQuickRate={() => setReviewingItem(item)}
-                      onEdit={() => handleEdit(item)}
-                      onDelete={() => setShowDeleteConfirm(item.id)}
-                    />
-                  );
-                })}
-            </div>
-          </section>
-        )}
-
         {/* ─── Bookmarks ─── */}
         {section === 'Bookmarks' && bookmarks.length > 0 && (
           <section className="mb-8">
@@ -1271,7 +695,7 @@ export default function Dashboard() {
           </section>
         )}
 
-        {((section === 'Today' && !dueItems.length) || (section === 'Passages' && !items.length) ||
+        {!isLoading && ((section === 'Today' && !dueItems.length) || (section === 'Passages' && !items.length) ||
           (section === 'Mistakes' && !mistakes.length) || (section === 'Bookmarks' && !bookmarks.length)) && (
           <div className="rounded-2xl border border-border bg-card px-6 py-10 text-center">
             {section === 'Bookmarks' ? <Bookmark className="mx-auto text-primary mb-3"/> : <CheckCircle className="mx-auto text-primary mb-3"/>}
@@ -1295,11 +719,11 @@ export default function Dashboard() {
         {/* ─── Edit Modal ─── */}
         {editingItem && (
           <Dialog open onOpenChange={() => setEditingItem(null)}>
-            <DialogContent>
+            <DialogContent className="max-h-[90dvh] overflow-y-auto bg-card rounded-2xl">
               <DialogHeader>
-                <DialogTitle>Edit Review Item</DialogTitle>
+                <DialogTitle>Edit review</DialogTitle>
                 <DialogDescription>
-                  Update the details for {formatAyahRange(editingItem.surah, editingItem.ayahStart, editingItem.ayahEnd)}
+                  {formatAyahRange(editingItem.surah, editingItem.ayahStart, editingItem.ayahEnd)}
                 </DialogDescription>
               </DialogHeader>
               <EditItemForm item={editingItem} onSave={handleSaveEdit} onCancel={handleCancelEdit} />
@@ -1309,12 +733,11 @@ export default function Dashboard() {
 
         {/* ─── Quick Review Modal ─── */}
         {reviewingItem && (
-          <QuickReviewModal
+          <ReviewRatingDialog quick
             item={reviewingItem}
             onClose={() => setReviewingItem(null)}
             onSubmit={async (rating) => {
               const updated = updateInterval(reviewingItem, rating);
-              setReviewingItem(null);
               await updateMemorizationItem(updated);
               await loadAllData(false);
             }}
@@ -1327,7 +750,12 @@ export default function Dashboard() {
           currentPage={0}
           currentSurah={0}
           pageData={null}
-          onConfirm={handleAddFromHome}
+          items={items}
+          onAdded={async reviews => {
+            setAddedIds(reviews.map(review => review.id));
+            setSection('Today');
+            await loadAllData(false);
+          }}
           onClose={() => setShowAddModal(false)}
         />
 
@@ -1523,9 +951,9 @@ function ReviewSettingsModal({
                 <GraduationCap className="w-4 h-4 text-accent" />
               </div>
               <div>
-                <p className="text-sm font-semibold text-foreground">"Still learning" mode</p>
+                <p className="text-sm font-semibold text-foreground">Learning mode</p>
                 <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                  You can mark individual passages as "still learning" when you add or edit them. This caps intervals at 1, 1, 2, 3, then 5 days across five successful reviews on separate days. Hard restarts progress; same-day repetition does not advance graduation. Use this for passages you just memorized or ones you keep struggling with.
+                  Choose New when you add or edit a passage to practice it more often. The first five successful reviews on separate days cap the intervals at 1, 1, 2, 3 and 5 days. A Hard rating restarts progress.
                 </p>
               </div>
             </div>

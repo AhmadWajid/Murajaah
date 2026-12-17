@@ -1,0 +1,97 @@
+.title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(100%, 560px);
+  margin: 40px auto 24px;
+  gap: 22px;
+  color: var(--primary);
+  font-size: 42px;
+  line-height: 1.55;
+}
+.rule {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.rule::before {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--primary) 36%, transparent));
+}
+.rule:last-child { transform: rotate(180deg) }
+.text {
+  max-width: 800px;
+  margin: auto;
+  line-height: 2.35;
+  text-align: justify;
+  text-align-last: right;
+  word-spacing: .04em;
+  padding-bottom: 3rem;
+}
+.ayah {
+  cursor: pointer;
+  padding-block: .09em;
+  border-radius: .23em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  scroll-margin-block: 24px;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+@media (hover: hover) {
+  .ayah:hover { background: var(--muted) }
+}
+.ayah[aria-current=step] {
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+}
+.ayah[data-covered=true] .words {
+  color: transparent;
+  background: linear-gradient(transparent 38%, var(--border) 38% 68%, transparent 68%);
+  user-select: none;
+}
+.ayah[data-covered=true][aria-current=step] .words {
+  background: linear-gradient(transparent 38%, color-mix(in srgb, var(--primary) 30%, var(--card)) 38% 68%, transparent 68%);
+}
+.marker {
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  vertical-align: middle;
+  width: 1.17em;
+  height: 1.17em;
+  margin-inline: .13em;
+  color: var(--primary);
+  line-height: 1;
+}
+.marker svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.marker b {
+  font: 550 .42em/1 var(--font-geist-sans), sans-serif;
+  z-index: 1;
+}
+.marker[data-marked=true] { color: var(--warning) }
+.ayah[aria-current=step] .marker b { color: var(--primary-foreground) }
+.ayah[aria-current=step] .marker circle { fill: currentColor }
+.marker[data-marked=true]::after {
+  content: '';
+  position: absolute;
+  top: 105%;
+  width: 6px;
+  height: 6px;
+  border-radius: 100%;
+  background: var(--warning);
+}
+@media (max-width: 760px) {
+  .title { font-size: 35px; margin: 24px auto 16px; gap: 14px }
+  .text { line-height: 2.2; text-align: right }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ayah { transition: none }
+}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo, useCallback, useTransition } from 'react';
+import LoadingPlaceholder from '@/components/LoadingPlaceholder';
 import AppHeader from '@/components/AppHeader';
 import { getAllMemorizationItems, getDailyReviewData } from '@/lib/storageService';
 import { DailyReviewData } from '@/lib/storageService';
@@ -10,7 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { Calendar, Clock, CheckCircle, BookOpen, ArrowLeft, BarChart3, TrendingUp, Target, Loader2 } from 'lucide-react';
+import { Calendar, Clock, CheckCircle, BookOpen, ArrowLeft, BarChart3, TrendingUp, Target } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
 
 export default function StatisticsPage() {
@@ -102,13 +103,9 @@ export default function StatisticsPage() {
     return (
       <div className="min-h-screen bg-background">
         <AppHeader pageType="statistics" onRefresh={handleRefresh} />
-        <main className="container mx-auto px-4 py-6">
-          <div className="flex items-center justify-center min-h-[400px]">
-            <div className="text-center">
-              <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
-              <p className="text-muted-foreground">Loading statistics...</p>
-            </div>
-          </div>
+        <main className="max-w-6xl mx-auto px-4 py-8">
+          <h1 className="text-3xl font-semibold tracking-tight mb-6">Your progress</h1>
+          <LoadingPlaceholder view="progress"/>
         </main>
       </div>
     );
