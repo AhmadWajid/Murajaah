@@ -84,6 +84,9 @@ function Practice({ surah, ayah, text, words, arabicSize, englishSize, translati
   const meanings = useMemo(() => entry?.chunks.flatMap(p => wordMeanings(entry, p)) ?? [], [entry])
   const position = selected || (expanded ? start : 0)
   const match = meanings[position-1]
+  const contextPhrase = match?.quranCom
+    ? phrase ?? chunks.find(p => p.start <= position && position <= p.end)
+    : undefined
   const expression = entry?.links[position-1]?.expression
   const notes = entry?.context?.filter(note => note.range[0] >= start && note.range[1] <= end)
   // Combined meanings have one stop, even if the reader tapped the second word.
@@ -242,7 +245,7 @@ function Practice({ surah, ayah, text, words, arabicSize, englishSize, translati
       </AyahTranslation></div>}
 
       <div className={styles.guide} ref={controls}>
-        {entry && english && match && !hidden && (expanded || match.quranCom || !alignment) &&
+        {entry && english && match && !hidden &&
           <div id={id+'-words'} className={styles.meaning}>
             <div role="status" aria-atomic="true" className={styles.gloss}>
               <bdi dir="rtl" lang="ar" className="font-arabic">{entry.words.slice(match.start-1,match.end).join(' ')}</bdi>
@@ -254,6 +257,11 @@ function Practice({ surah, ayah, text, words, arabicSize, englishSize, translati
                   </a>
                   {match.shared && (match.wider && !match.quranCom ? ' · Wider wording' : ' · Shared meaning')}
                 </small>
+                {contextPhrase && <details key={position} className={styles.context}>
+                  <summary>Hilali &amp; Khan context</summary>
+                  {english.slice(contextPhrase.enStart-1, contextPhrase.enEnd).join(' ')}{' '}
+                  <a href={publisher} target="_blank" rel="noreferrer" aria-label="Read the full Hilali & Khan translation">↗</a>
+                </details>}
               </div>
             </div>
             {expanded && total > 1 && <div className={styles.wordNav}>
@@ -261,8 +269,6 @@ function Practice({ surah, ayah, text, words, arabicSize, englishSize, translati
               <button aria-label="Next word" disabled={!nextWord} onClick={() => nextWord && choose(nextWord, true)}><ChevronRight/></button>
             </div>}
           </div>}
-        {match?.shared && !match.quranCom && alignment && !expanded &&
-          <small className={styles.caption}>{match.wider ? 'Wider wording' : 'Translated together'}</small>}
         <div className={styles.bar}>
           {loading ? <span role="status" className="sr-only">Loading phrases…</span> :
             <div className={styles.steps}>
