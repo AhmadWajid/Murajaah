@@ -32,7 +32,7 @@
 .bar button {min-width:36px}
 .short {display:none}
 .bar [aria-expanded=true] {background:var(--secondary);color:var(--primary)}
-.caption {display:block;margin-top:6px}
+.context summary {color:var(--primary);padding:3px 0}
 .bar button:disabled {opacity:.35;cursor:default}
 .panel button:not(:disabled):hover,.sources > summary:hover {background:var(--secondary);color:var(--primary)}
 .tint[data-tone] {background:var(--phrase-fill);border-radius:3px}
@@ -67,7 +67,7 @@
 .sources > summary::-webkit-details-marker {display:none}
 .sources[open] > summary svg:last-child {transform:rotate(180deg)}
 .quote bdi {font-size:26px!important;line-height:1.8}
-.caption,.foot,.sources,.connection {font-size:13px;color:var(--muted-foreground)}
+.context,.foot,.sources,.connection {font-size:13px;color:var(--muted-foreground)}
 .foot {font-size:12px;font-weight:400;margin-top:2px}
 .connection {color:var(--primary);font-weight:600}
 .quote {padding:4px 14px;margin:12px 0}
