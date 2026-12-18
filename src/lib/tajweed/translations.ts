@@ -29,7 +29,7 @@ export const HUKUM_LABELS_EN: Readonly<Record<string, string>> = {
   'tafkheem-rank-1-jazari': 'Highest Tafkheem Rank (Ibn al-Jazari)',
   'tafkheem-rank-2-jazari': 'Second Tafkheem Rank (Ibn al-Jazari)',
   'tafkheem-rank-3-jazari': 'Third Tafkheem Rank (Ibn al-Jazari)',
-  'tafkheem-rank-4-jazari': 'Lowest Tafkheem Rank (Ibn al-Jazari)',
+  'tafkheem-rank-4-jazari': 'Fourth Tafkheem Rank (Ibn al-Jazari)',
   'tafkheem-rank-5-relative-jazari': 'Relative Tafkheem Rank (Ibn al-Jazari)',
   // Tafkheem ranks (Ibn al-Tahhan school)
   'tafkheem-rank-1-tahhan': 'Highest Tafkheem Rank (Ibn al-Tahhan)',
@@ -51,8 +51,8 @@ export const HUKUM_LABELS_EN: Readonly<Record<string, string>> = {
   'alef-tafkheem': 'Heavy Alef (follows heavy letter)',
   'alef-tarqeeq': 'Light Alef (follows light letter)',
   // Mutamathilain (identical letters)
-  'mutamathilain-idgham-kamil': 'Complete Idgham of Identical Letters',
-  'mutamathilain-izhar': 'Izhar of Identical Letters (no merging)',
+  'mutamathilain-idgham-kamil': 'Complete idghām · merge the first sound into the second',
+  'mutamathilain-izhar': 'Iẓhār · pronounce both letters clearly',
   // Mutajanisain (homorganic letters)
   'mutajanisain-idgham-naqis': 'Incomplete Idgham of Homorganic Letters',
   'mutajanisain-ikhfa-shafawi': 'Labial Ikhfa of Homorganic Letters',
@@ -72,8 +72,8 @@ export const HUKUM_LABELS_EN: Readonly<Record<string, string>> = {
   'idgham-naqis-noon': 'Incomplete Idgham of Noon',
   'idgham-naqis-tanween': 'Incomplete Idgham of Tanween',
   // Iqlab (conversion)
-  'iqlab-noon': 'Iqlab of Noon Sakinah (ن → م before ب)',
-  'iqlab-tanween': 'Iqlab of Tanween (ن → م before ب)',
+  'iqlab-noon': 'Iqlāb · nūn before bāʾ',
+  'iqlab-tanween': 'Iqlāb · tanween before bāʾ',
   // Ikhfa haqiqi (hiding)
   'ikhfa-haqiqi-noon': 'Ikhfa of Noon Sakinah (hidden before 15 letters)',
   'ikhfa-haqiqi-tanween': 'Ikhfa of Tanween (hidden before 15 letters)',
@@ -90,18 +90,18 @@ export const HUKUM_LABELS_EN: Readonly<Record<string, string>> = {
   'leen-waw': 'Soft Waw (Leen)',
   'leen-yaa': 'Soft Yaa (Leen)',
   // Madd iwad (compensation)
-  'madd-iwad': 'Madd al-Iwad (compensation at pause — 2 counts)',
+  'madd-iwad': 'Madd ʿiwaḍ · 2 counts at a stop',
   // Madd silah sughra (small connecting madd)
-  'madd-silah-sughra': 'Small Connecting Madd (Madd Silah Sughra — 2 counts)',
+  'madd-silah-sughra': 'Small ṣilah (ṣughrā) · 2 counts when joining',
   // Seven alefs
   'seven-alefs': 'The Seven Alefs (special prolonged alefs)',
   'seven-alefs-khulf': 'The Seven Alefs with Khilaf (disputed)',
   // Madd badal (substitute madd)
   'madd-badal': 'Madd al-Badal (substitute for hamza — 2 counts)',
   // Madd muttasil (connected obligatory madd)
-  'madd-muttasil': 'Obligatory Connected Madd (Madd Muttasil — 4-5 counts)',
+  'madd-muttasil': 'Connected madd (muttaṣil) · 4 or 5 counts',
   // Madd munfasil (separated permissible madd)
-  'madd-munfasil': 'Permissible Separated Madd (Madd Munfasil — 4 or 5 counts)',
+  'madd-munfasil': 'Separated madd (munfaṣil) · 4 or 5 counts when joining',
   // Meem sakinah — ikhfa shafawi
   'ikhfa-shafawi-meem': 'Ikhfa of Meem Sakinah (hidden before ب)',
   // Meem sakinah — izhar shafawi
@@ -280,7 +280,7 @@ export const RULE_LABELS_EN: Readonly<Record<string, string>> = {
   'idgham-naqis-tanween.2': 'Damma tanween followed by one of the incomplete idgham letters (ي و)',
   'idgham-naqis-tanween.3': 'Kasra tanween followed by one of the incomplete idgham letters (ي و)',
   // Iqlab — noon
-  'iqlab-noon.1': 'Noon sakinah followed by meem',
+  'iqlab-noon.1': 'Before bāʾ, change the nūn sound to a concealed mīm with ghunnah.',
   // Iqlab — tanween
   'iqlab-tanween.1': 'Fatha tanween followed by baa',
   'iqlab-tanween.2': 'Damma tanween followed by baa',
@@ -311,10 +311,10 @@ export const RULE_LABELS_EN: Readonly<Record<string, string>> = {
   'leen-waw.1': 'Sukoon waw preceded by a fatha letter',
   'leen-yaa.1': 'Sukoon yaa preceded by a fatha letter',
   // Madd iwad (compensation)
-  'madd-iwad.1': 'Fatha tanween at pause (except fatha tanween on taa marbuta)',
+  'madd-iwad.1': 'At a stop, replace the final fatḥah tanween with a long ā.',
   // Madd silah sughra (small connecting madd)
-  'madd-silah-sughra.1': 'Haa at end of word followed by small waw, in connection only',
-  'madd-silah-sughra.2': 'Haa at end of word followed by small curly yaa, in connection only',
+  'madd-silah-sughra.1': 'The small wāw after hāʾ marks a linking ū sound. No hamza follows.',
+  'madd-silah-sughra.2': 'The small yāʾ after hāʾ marks a linking ī sound. No hamza follows.',
   // Seven alefs (special prolonged alefs in Hafs)
   'seven-alefs.1': 'The word "لَكِنَّا" in Al-Kahf 38',
   'seven-alefs.2': 'The word "قَوَارِيرَا" in Al-Insan 15',

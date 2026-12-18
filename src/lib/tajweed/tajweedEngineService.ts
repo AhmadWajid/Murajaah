@@ -6,7 +6,7 @@
  * quranpedia scholar-authored 182-rule corpus and precomputed spans.
  */
 
-import { cues, extraSpans, getPronunciation } from './phonetics'
+import { cues, contextualSpans, getPronunciation } from './phonetics'
 import { hams, hamsSpans } from './hams'
 import { getCorpus } from './corpus'
 import { getAnnotations } from './annotations'
@@ -106,23 +106,54 @@ export function getAyahTajweed(surah: number, ayah: number): AyahTajweedData {
 function getAllSpans(surah: number, ayah: number, text: string) {
   const ref = `${surah}:${ayah}`
   const original = unpack(getAnnotations(), corpus(), ref)
-  const cues = extraSpans(ref, text, original)
-  const contextual = cues.filter(s => s.topicId === 'madd')
-  const specific = [...contextual, ...original.filter(s =>
+  const { spans: additions, superseded } = contextualSpans(ref, text, original)
+  const contextual = additions.filter(s => s.topicId === 'madd')
+  const specific = [...contextual, ...original.filter(s => !superseded.has(s) && (
     s.hukumId.startsWith('madd-lazim') || ['madd-muttasil', 'madd-munfasil'].includes(s.hukumId)
-  )]
-  // Retain source occurrences for inspection, but present the applicable count
-  // only. Compare the madd sign itself, since spans may share adjacent letters.
-  return [...original, ...hamsSpans(text), ...cues].map(span => {
-    const base = ['madd-tabee-kalimi', 'madd-badal'].includes(span.hukumId)
-    const superseded = span.topicId === 'madd' && !contextual.includes(span) &&
-      (base ? specific : contextual).some(other => {
+  ))]
+
+  // Keep the original data for inspection. Resolve competing readings on
+  // the same carrier, not every overlap (a single word may have two madds).
+  for (const span of original) {
+    const id = span.hukumId
+    if (id === 'seven-alefs' || id === 'seven-alefs-khulf') {
+      const alif = text.lastIndexOf('ا', span.end-1)
+      for (const s of [...original, ...additions]) {
+        if (['silent', 'pauseAlif', 'madd-tabee-kalimi'].includes(s.hukumId) &&
+          s.start <= alif && alif < s.end) superseded.add(s)
+      }
+    } else if (span.topicId === 'madd') {
+      const base = id === 'madd-tabee-kalimi' || id === 'madd-badal'
+      if (base && additions.some(s => s.hukumId === 'silent' && s.start === span.end-1)) superseded.add(span)
+      const replaced = (base ? specific : contextual).some(other => {
+        if (other.hukumId === 'shortened' || other.hukumId === 'iwad')
+          return base && other.start === span.start
         const mark = text.indexOf('ٓ', other.start)
         const anchor = mark >= 0 && mark < other.end ? mark : other.start
-        return span.start <= anchor && anchor < span.end
+        if (span.start <= anchor && anchor < span.end) return true
+        // Small letters and alif maqṣūrah can exclude the following madd sign.
+        return (base || id === 'madd-silah-sughra') && span.start <= other.start && other.start < span.end
       })
-    return { ...span, superseded }
-  })
+      if (replaced) superseded.add(span)
+    } else if (span.categoryId === 'tafkheem-ranks') {
+      // A doubled letter may also match the simple version of the same rank.
+      if (span.ruleId.endsWith('.1') && original.some(s => s.start === span.start &&
+        s.hukumId === id && s.ruleId.endsWith('.2'))) superseded.add(span)
+    } else if (id === 'qalqalah-mutatarrifa' &&
+      original.some(s => s.start === span.start && s.hukumId === 'qalqalah-kubra')) superseded.add(span)
+  }
+  return [...original, ...hamsSpans(text), ...additions].map(span => ({
+    ...span, superseded: superseded.has(span),
+  }))
+}
+
+// Source of the match. Explanations and comparisons are written by Murajaah.
+function ruleSource(span: Span) {
+  if (span.topicId === 'hams') return 'Murajaah'
+  if (!span.categoryId.startsWith('cue-')) return 'Quranpedia'
+  if (['wasl', 'waqf'].includes(span.topicId) ||
+    ['ishmam', 'tasheel', 'silahJoin', 'munfasilJoin', 'shortened', 'iwad'].includes(span.hukumId)) return 'Murajaah'
+  return 'Quran Lab'
 }
 
 // A display color is exclusive. A ruling is not. Keep whole cross-word
@@ -134,6 +165,9 @@ export function getAyahBreakdown(surah: number, ayah: number) {
     .map(span => ({
       ...span,
       text: sliceSpan(text, span),
+      source: ruleSource(span),
+      school: span.categoryId === 'tafkheem-ranks'
+        ? corpus().hukums.find(h => h.id === span.hukumId)?.school?.id : undefined,
       hukumLabel: getHukumLabel(span.hukumId),
       hukumLabelEn: getHukumLabelEn(span.hukumId),
       ruleLabel: getRuleLabel(span.ruleId),
@@ -236,6 +270,8 @@ function getHukumLabel(hukumId: string): string {
 }
 
 function getRuleLabel(ruleId: string): string {
+  // The corpus caption says mīm, but its pattern and ruling both specify bāʾ.
+  if (ruleId === 'iqlab-noon.1') return 'إذا جاء بعد النون الساكنة حرف الباء'
   if (Object.hasOwn(cues, ruleId)) return cues[ruleId as keyof typeof cues][1]
   if (ruleId === hams.ruleId) return 'جريان النَّفَس عند النطق بالحرف الساكن، وفي التاء والكاف يكون الهمس بعد الشدة.'
   let label = ruleLabelCache.get(ruleId)

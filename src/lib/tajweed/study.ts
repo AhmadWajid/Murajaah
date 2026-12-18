@@ -1,11 +1,38 @@
 import type { getAyahBreakdown } from './tajweedEngineService'
+import { guidanceFor, type Guidance } from './guidance'
 import { resolveOverlaps } from './unpack'
 
 export type Breakdown = ReturnType<typeof getAyahBreakdown>
 export type Occurrence = Breakdown['occurrences'][number]
 export type Mark = Pick<Occurrence, 'start' | 'end' | 'topicId'>
 export type StudyWord = { text: string; start: number; end: number; index: number; number: number }
-export type Example = { item: Occurrence; words: StudyWord[] }
+export type Example = {
+  item: Occurrence
+  words: StudyWord[]
+  related: Occurrence[]
+  guidance: Guidance
+  key: string
+}
+
+// Pair complementary classifications only on the same sound. Different
+// letters, stop conditions and independent properties stay selectable.
+function classification(item: Occurrence) {
+  const id = item.hukumId
+  if (item.ruleId === 'raa-tafkheem.1' || item.ruleId === 'raa-tarqeeq.1' || id.startsWith('raStop'))
+    return 'ra-'+item.start
+  if (item.categoryId === 'tafkheem-ranks') return 'rank-'+item.start+'-'+(item.ruleId.endsWith('.3') ? 'stop' : 'vowel')
+  if (item.topicId === 'noon-tanween' || item.topicId === 'meem-sakinah' ||
+      id.startsWith('ikhfa-ghunnah-') || id.startsWith('mutamathilain-') ||
+      id === 'mutajanisain-ikhfa-shafawi') return 'pair-'+item.start+'-'+item.end
+  return item.ruleId+'-'+item.start+'-'+item.end
+}
+
+function order(item: Occurrence) {
+  if (item.school === 'ibn-al-jazari') return 0
+  if (item.topicId === 'letter-relations') return 3
+  if (item.hukumId.startsWith('ikhfa-ghunnah-') || /^idgham-(kamil|naqis)-/.test(item.hukumId)) return 2
+  return 1
+}
 
 export function intersects(word: StudyWord, mark: Mark) {
   return mark.start < word.end && mark.end > word.start
@@ -22,9 +49,27 @@ export function studyGuide(data: Breakdown) {
     return word
   })
   const rules = data.occurrences.filter(item => !item.superseded)
-  const examples = rules.map(item => ({
-    item, words: words.filter(w => w.number && intersects(w, item)),
-  }))
+  const families = new Map<string, Occurrence[]>()
+  for (const rule of rules) {
+    const key = classification(rule)
+    const family = families.get(key) ?? []
+    family.push(rule)
+    families.set(key, family)
+  }
+  const examples: Example[] = []
+  for (const family of families.values()) {
+    family.sort((a,b) => order(a)-order(b))
+    const [item, ...related] = family
+    const sample = words.filter(w => w.number && intersects(w, item))
+    if (!sample.length) continue
+    const guidance = guidanceFor(family, sample[0])
+    // Include the trigger in the example, without painting the next word
+    // as part of the stretch or counting it in that word's filter.
+    const next = words[sample[0].index+1]
+    if (guidance.nextWord && sample.length === 1 && next?.number) sample.push(next)
+    const key = family.map(s => s.ruleId).join('+')+'-'+(guidance.condition ?? '')+'-'+(guidance.title ?? '')
+    examples.push({ item, words: sample, related, guidance, key })
+  }
   const marks = resolveOverlaps(rules).filter(mark => mark.topicId !== 'waqf')
   return { words, examples, marks, total: number }
 }

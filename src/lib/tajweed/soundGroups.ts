@@ -21,7 +21,7 @@ const long: Record<string, [string, string, string]> = {
   alef_madd:['ا','ā','alif'], waw_madd:['و','ū','wāw'], yeh_madd:['ي','ī','yāʾ'], alef_imala:['ا','','alif'],
 }
 
-function describe(phones: Sound[], word: string) {
+function describe(phones: Sound[], word: string, finalSound: boolean) {
   const [sound, vowel, madd] = phones
   const [base, name] = letters[sound.base]
   const codes = phones.flatMap(p => p.ruleIds ?? [])
@@ -37,21 +37,35 @@ function describe(phones: Sound[], word: string) {
   const nasal = sound.ghunna && sound.ghunna !== 'asl'
   const topicId = sound.qalqalah ? 'qalqalah' : hams ? 'hams' : nasal ? 'mushaddadatan'
     : counts ? 'madd' : heavy ? 'tafkheem-tarqeeq' : 'letter'
-  const rule = sound.qalqalah ? 'Qalqalah' : hams ? 'Hams' : nasal ? 'Ghunnah'
+  const smallSilah = finalSound && base === 'ه' && has('R180_TABEEI') && /ه[ُِ][ۥۦ]\p{M}*$/u.test(word)
+  const silah = smallSilah || has('R184_SILAH_KUBRA')
+  const atStop = ['R121_MADD_EWAD', 'R185_MUTTASIL_WAQF', 'R189_AARED', 'R190_LEEN',
+    'R201_QALQALAH_KUBRA', 'R202_QALQALAH_AKBAR'].some(has)
+  const rule = smallSilah ? 'Small ṣilah' : silah ? 'Greater ṣilah'
+    : has('R186_MUNFASIL') ? 'Separated madd' : has('R185_MUTTASIL') || has('R185_MUTTASIL_WAQF') ? 'Connected madd'
+    : sound.qalqalah ? 'Qalqalah' : hams ? 'Hams' : nasal ? 'Ghunnah'
     : counts ? 'Madd' : sound.geminated ? 'Shaddah' : hidden ? 'Ikhfa' : vowel ? short[vowel.base][1] : 'Sukoon'
   const tips: string[] = []
-  if (has('R122_TAA_MARBUTA_WAQF')) tips.push('Read the tāʾ marbūṭah as a hāʾ when stopping.')
+  if (has('R112_STRIP_INITIAL_SHADDA')) tips.push('Start the ayah with a single letter. The shaddah applies when joining from before.')
+  else if (has('R122_TAA_MARBUTA_WAQF')) tips.push('Read the tāʾ marbūṭah as a hāʾ when stopping.')
   else if (has('R133_R160_IDGHAM_KAMIL') && word.includes('ٱل'+base))
     tips.push('Merge the lām into a doubled ' + (heavy ? 'heavy ' : '') + name.toLowerCase() + '.')
   else if (sound.geminated) tips.push('Double the ' + name.toLowerCase() + (heavy ? ' with a full, heavy sound.' : '.'))
+  else if (sound.tafkheem === 'low_mofakham') tips.push('Keep the sound heavy at its lightest level.')
   else if (sound.base === 'reh' || heavy) tips.push(heavy ? 'Give the letter a full, heavy sound.' : 'Keep the rāʾ light.')
-  if (sound.qalqalah) tips.push('Release with a brief echo, without adding a vowel.')
+  if (sound.qalqalah) tips.push(atStop
+    ? 'At a stop, release with an echo without adding a vowel.'
+    : 'Release with a brief echo, without adding a vowel.')
   if (hams) tips.push(sound.base === 'teh' || sound.base === 'kaf'
     ? 'Release a little breath after the closure, without a vowel.'
     : 'Let the breath flow gently with no vowel.')
   if (nasal) tips.push(sound.length ? 'Hold the nasal sound for '+sound.length.allowed.join(' / ')+' counts.' : 'Let the sound resonate through the nose.')
   if (has('R221_IMALA')) tips.push('Incline the alif toward a yāʾ sound'+(duration ? ' for '+duration+' counts.' : '.'))
-  else if (counts) tips.push('Hold the ' + (madd ? 'long “'+long[madd.base][1]+'”' : 'sound') + ' for '+duration+' counts.')
+  else if (counts) {
+    const when = atStop ? ' at a stop' : silah || has('R186_MUNFASIL') ? ' when joining' : ''
+    tips.push('Hold the ' + (madd ? 'long “'+long[madd.base][1]+'”' : 'sound') + ' for '+duration+' counts'+when+'.')
+    if (silah) tips.push('If you stop, end on هْ without stretching.')
+  }
   if (sound.sakt_after) tips.push('Pause briefly without taking a breath.')
   if (!tips.length) tips.push(vowel ? 'Read with a short “' + short[vowel.base][2] + '” sound.'
     : hidden ? 'Conceal the sound before the next letter.' : 'Pronounce the letter without a vowel.')
@@ -66,7 +80,7 @@ export function soundGroups(word: Word) {
     if (sound.kind === 'consonant') units.push([sound])
     else units[units.length-1].push(sound)
   }
-  const groups = units.map(unit => describe(unit, word.text))
+  const groups = units.map((unit, i) => describe(unit, word.text, i === units.length-1))
   const chars = Array.from(word.text)
   const normalized = chars.map(c => c.replace(/[أإؤئٱ]/u, 'ء'))
   let cursor = 0
@@ -90,7 +104,9 @@ export function soundGroups(word: Word) {
       while (end < chars.length && /\p{M}/u.test(chars[end])) end++
       const madd = group.phones[2]
       if (madd && end !== starts[i+1] && (chars[end] === long[madd.base][0] ||
-        (madd.base === 'alef_madd' && chars[end] === 'ى'))) {
+        (madd.base === 'alef_madd' && chars[end] === 'ى') ||
+        (madd.base === 'yeh_madd' && chars[end] === 'ۦ') ||
+        (madd.base === 'waw_madd' && chars[end] === 'ۥ'))) {
         carrier = end
         end++
         while (end < chars.length && /\p{M}/u.test(chars[end])) end++

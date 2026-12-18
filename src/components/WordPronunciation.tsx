@@ -57,16 +57,17 @@ export function WordPronunciation({ groups, selected, onChange }: {
           <span className="flex-1">
             <span className="flex gap-2.5 items-baseline flex-wrap">
               <span className="text-[15px] font-semibold group-hover:text-primary">{name}</span>
-              <span className="text-[13px] font-medium" style={{color}}>{phones[2]?.ruleIds?.includes('R186_MUNFASIL') ? 'Separated madd' : rule}</span>
+              <span className="text-[13px] font-medium" style={{color}}>{rule}</span>
             </span>
             <span className="block mt-1 text-sm text-muted-foreground leading-relaxed">{tip}</span>
           </span>
           <ChevronDown size={17} className={`text-muted-foreground group-hover:text-primary shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}/>
         </button>
         {open && <div className="rounded-xl bg-muted/70 mb-4 p-3 sm:px-4 space-y-2 text-sm">
+          <p className="text-xs text-muted-foreground">Quran Lab · Ḥafṣ via al-Shāṭibiyyah</p>
           <p className="font-medium">
             {[vowel, sound.geminated && 'Doubled', attributes[sound.tafkheem],
-              sound.tafkheem_rank && 'Tafkheem rank '+sound.tafkheem_rank,
+              sound.ruleIds.includes('R210_ISTILA') && sound.tafkheem_rank && 'Tafkhīm level '+sound.tafkheem_rank+' of 5',
               sound.qalqalah && 'Qalqalah '+sound.qalqalah,
               sound.ghunna && 'Ghunnah '+sound.ghunna,
             ].filter(Boolean).join(' · ')}
