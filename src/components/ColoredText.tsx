@@ -26,13 +26,21 @@ export function ReadingWord({ text, offset = 0, marks, emphasize, sounds }: Prop
   const content = runs.map(({ text, topicId, alternate }, i) => {
     const color = ink(topicId)
     if (!color) return text
+    // Joined Arabic glyphs extend into neighboring runs. A solid background
+    // on the later run can paint over an entire letter in Chrome.
     const backgroundColor = sounds
-      ? `color-mix(in srgb, ${color} ${emphasize ? 30 : alternate ? 25 : 15}%, var(--card))`
+      ? `color-mix(in srgb, ${color} ${emphasize ? 30 : alternate ? 25 : 15}%, transparent)`
       : emphasize ? color + '28' : undefined
     return <span key={i} style={{ color, backgroundColor }}>{text}</span>
   })
   if (runs.length < 2) return content
+  // Some contextual forms stack a medial jīm, ḥāʾ or khāʾ under its
+  // neighbor with almost no horizontal advance. Use the font's flatter
+  // joined forms for these runs. Preserve lām-alif and divine-name shaping.
+  const bases = text.replace(/\p{M}/gu, '')
+  const stacked = /[بتثجحخسشصضطظعغفقكلمنهي][جحخ]/u.test(bases) && !/ل[اأإآ]|لله/u.test(bases)
   return <span data-ink={text} style={{
+    fontFeatureSettings: stacked ? '"calt" 0' : undefined,
     '--ink-first': ink(runs[0].topicId) ?? 'currentColor',
     '--ink-last': ink(runs[runs.length - 1].topicId) ?? 'currentColor',
   } as CSSProperties}>{content}</span>

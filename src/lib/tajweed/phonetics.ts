@@ -63,6 +63,11 @@ export const cues = {
   munfasilJoin: ['madd', 'المد المنفصل', 'Separated madd (munfaṣil) · 4 or 5 counts when joining', 'The next ayah starts with hamza. The longer stretch applies only if you join the two ayahs.'],
   iwad: ['madd', 'مد العوض', 'Madd ʿiwaḍ · 2 counts at a stop', 'At a stop, replace the final fatḥah tanween with a long ā.'],
   leenStop: ['madd', 'مد اللين', 'Madd līn · 2, 4 or 6 counts at a stop', 'When you stop, the final consonant loses its vowel and the glide can stretch.'],
+  mergeWaw: ['letter-relations', 'إدغام الواو في الواو', 'Merging two wāws', 'Join the final wāw to the next wāw as one doubled sound.'],
+  mergeYa: ['letter-relations', 'إدغام الياء في الياء', 'Merging two yāʾs', 'Read the two yāʾs as one doubled letter.'],
+  badal: ['madd', 'مد البدل', 'Madd badal · 2 counts', 'A hamza precedes the long vowel. Hold the vowel for two counts.'],
+  raJoinHeavy: ['tafkheem-tarqeeq', 'تفخيم الراء وصلاً', 'Heavy rāʾ when joining', 'Read the rāʾ heavy when continuing.'],
+  raJoinLight: ['tafkheem-tarqeeq', 'ترقيق الراء وصلاً', 'Light rāʾ when joining', 'Read the rāʾ light when continuing.'],
   raHeavy: ['tafkheem-tarqeeq', 'تفخيم الراء', 'Heavy rāʾ', 'Give this rāʾ a full, heavy sound.'],
   raLight: ['tafkheem-tarqeeq', 'ترقيق الراء', 'Light rāʾ', 'Keep this rāʾ light.'],
   raStopHeavy: ['tafkheem-tarqeeq', 'تفخيم الراء وقفًا', 'Heavy rāʾ at a stop', 'When stopping, drop the final vowel and give the rāʾ a full sound.'],
@@ -76,7 +81,7 @@ export const cues = {
   arid: ['madd', 'المد العارض للسكون', 'Madd ʿāriḍ · 2, 4 or 6 counts at a stop', 'Stopping at the ayah end makes the final consonant sakin.'],
   heavy: ['tafkheem-tarqeeq', 'تفخيم لام لفظ الجلالة', 'Heavy lam in Allah', 'Give the lam in the divine name a full sound.'],
   light: ['tafkheem-tarqeeq', 'ترقيق لام لفظ الجلالة', 'Light lam in Allah', 'Read the lam lightly after kasrah.'],
-  imala: ['letter-relations', 'الإمالة', 'Imalah', 'Incline the sound of the alif toward ya.'],
+  imala: ['letter-relations', 'الإمالة', 'Imālah', 'Keep the rāʾ light and incline its long vowel toward an ī sound for two counts.'],
   ishmam: ['letter-relations', 'الإشمام', 'Ishmam', 'Round the lips without sounding a dammah.'],
   tasheel: ['letter-relations', 'التسهيل', 'Tasheel', 'Ease the second hamza between hamza and alif.'],
 } as const
@@ -109,6 +114,7 @@ function tanweenCue(last: Sound[], next: Sound): Cue | undefined {
 // A written final vowel describes joining, while the phones stop at ayah end.
 function resolveRa(word: string, offset: number, final: boolean, sounds: Sound[], local: Span[],
   superseded: Set<Span>, add: (id: Cue, start: number, end: number) => void) {
+  if (sounds.some(p => p.rules?.includes('R011_MUQATTAAT'))) return
   const ras = sounds.filter(p => p.base === 'reh')
   const written = [...word.matchAll(/ر/gu)]
   if (ras.length === written.length) written.forEach(({index: i}, j) => {
@@ -123,12 +129,16 @@ function resolveRa(word: string, offset: number, final: boolean, sounds: Sound[]
     }
     if (optional) return
     if (final && ending && /[ٌٍَُِٖٞ]/u.test(word.slice(i+1))) {
+      // The stopped track cannot supply the joined weight. For endings
+      // missed by the corpus (e.g. tanween), use the written vowel.
+      if (!matches.some(s => ['raa-tafkheem.1', 'raa-tarqeeq.1'].includes(s.ruleId)))
+        add(/[ٍِٖ]/u.test(word.slice(i+1)) ? 'raJoinLight' : 'raJoinHeavy', i, word.length)
       add(light ? 'raStopLight' : 'raStopHeavy', i, word.length)
     } else {
       const definite = matches.filter(s => s.hukumId !== 'raa-either-permissible')
       const expected = light ? 'raa-tarqeeq' : 'raa-tafkheem'
       for (const s of definite) if (s.hukumId !== expected) superseded.add(s)
-      if (definite.length && !definite.some(s => s.hukumId === expected))
+      if (!definite.some(s => s.hukumId === expected))
         add(light ? 'raLight' : 'raHeavy', i, i+1)
     }
   })
@@ -193,7 +203,31 @@ export function contextualSpans(ref: string, text: string, original: readonly Sp
       }
     }
 
+    // Hamza below the alif and small vowel letters are absent from some
+    // written badal patterns. Require the same long vowel in the sound track.
+    if (rules.has('R181_BADAL')) {
+      for (const match of word.matchAll(/إِ[يۦ]|ءُۥ/gu)) {
+        const base = match[0][0] === 'إ' ? 'yeh_madd' : 'waw_madd'
+        if (sounds.some(p => p.base === base && p.rules?.includes('R181_BADAL')) &&
+          !local.some(s => s.hukumId === 'madd-badal' && s.start === offset+match.index))
+          add('badal', match.index, match.index+match[0].length)
+      }
+    }
+
     for (const s of local) {
+      // A soft letter merged into its twin is not a separate glide in waṣl.
+      // A silent plural alif or pause sign can intervene in the spelling.
+      const end = s.end - offset
+      if (s.hukumId === 'leen-waw' && /^(?:اْ)?[ۖۗۚ]?$/u.test(word.slice(end)) &&
+          words[index+1]?.startsWith('وّ') && data.sounds[groups[index+1]?.[0]]?.geminated) {
+        superseded.add(s)
+        add('mergeWaw', end-1, word.length+3)
+      }
+      if (s.hukumId === 'leen-yaa' && word.startsWith('يّ', end) &&
+          sounds.some(p => p.base === 'yeh' && p.geminated)) {
+        superseded.add(s)
+        add('mergeYa', end-1, end+2)
+      }
       // In chapter initials it is the end of the spelled-out letter name
       // that matters, not the printed consonant.
       if (s.topicId === 'qalqalah' && rules.has('R011_MUQATTAAT') &&

@@ -109,7 +109,7 @@ export const HUKUM_LABELS_EN: Readonly<Record<string, string>> = {
   // Qalqalah ranks
   'hams-sukoon': 'Hams with sukoon',
   'qalqalah-sughra': 'Minor Qalqalah (middle of word)',
-  'qalqalah-mutatarrifa': 'Qalqalah at Word End (not followed by sukoon)',
+  'qalqalah-mutatarrifa': 'Qalqalah on a final letter with sukūn',
   'qalqalah-kubra': 'Major Qalqalah (at pause on sukoon)',
   // Madd lazim (necessary madd)
   'madd-lazim-kalimi-muthaqqal': 'Necessary Heavy Madd (Madd Lazim — 6 counts, with shadda)',

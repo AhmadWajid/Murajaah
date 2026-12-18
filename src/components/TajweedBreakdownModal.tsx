@@ -20,22 +20,30 @@ function ReadingGuide() {
     <div className="pb-4 space-y-2 leading-relaxed">
       <p><strong>Which reading?</strong> Ḥafṣ transmitted the reading of ʿĀṣim. Word sounds follows the route of al-Shāṭibiyyah, joining words within each ayah and stopping at its end. Other routes can have different lengths.</p>
       <p><strong>Practicing madd?</strong> Munfaṣil and muttaṣil can be the same length. When joining, try 4 counts for both and match greater ṣilah to munfaṣil. If you learned 5 counts, keep the pattern your teacher taught you.</p>
+      <p><strong>Which letter?</strong> Tap an example to isolate its sound. Nearby letters can explain the rule. A letter can have several rules even though it shows only one color at a time.</p>
       <p><strong>Where to pause?</strong> Continuing (waṣl) and stopping (waqf) describe how to pronounce a word. Use the stop signs to decide where to pause.</p>
       <p><strong>Why two levels?</strong> Ibn al-Jazarī and Ibn al-Ṭaḥḥān use different scales for tafkhīm, the heaviness of a letter. Level 1 is the heaviest on both. These labels don’t change the recitation route.</p>
       <p className="text-muted-foreground text-[13px]">
         <a className="underline" href="https://github.com/quranpedia/tajweed-engine" target="_blank" rel="noreferrer">Quranpedia</a> supplies written rules for Ḥafṣ without specifying a route.{' '}
-        <a className="underline" href="https://huggingface.co/datasets/Quran-Lab/quran-tajweed-phonetics" target="_blank" rel="noreferrer">Quran Lab</a> supplies sounds for al-Shāṭibiyyah. Murajaah adds reading cues, translations and comparisons.{' '}
+        <a className="underline" href="https://huggingface.co/datasets/Quran-Lab/quran-tajweed-phonetics" target="_blank" rel="noreferrer">Quran Lab</a> supplies sounds for al-Shāṭibiyyah. Murajaah adds reading cues, translations and comparisons. These matches are automated. Quranpedia flags some patterns, including qalqalah, for scholarly review.{' '}
         <a className="underline" href="https://alitkaan.com/المد-الذي-سببه-الهمز/" target="_blank" rel="noreferrer">Madd reference (Arabic)</a>
       </p>
     </div>
   </details>
 }
 
-function RuleGroup({ examples, active, onSelect, expanded }: {
+const echoLetters: Record<string, string> = { ق: 'Qāf', ط: 'Ṭāʾ', ب: 'Bāʾ', ج: 'Jīm', د: 'Dāl' }
+
+function RuleOccurrence({ example, active, onSelect, expanded }: {
   expanded: boolean;
-  examples: Example[]; active?: Example; onSelect: (example: Example) => void
+  example: Example; active?: Example; onSelect: (example: Example) => void
 }) {
-  const { item: rule, related, guidance } = examples[0]
+  const { item: rule, related, guidance, words } = example
+  const sample = words.map(w => w.text).join(' ')
+  const selected = active === example
+  const letter = rule.topicId === 'qalqalah' && echoLetters[rule.text[0]]
+  const location = locationLabel(words)
+  const caption = location + (letter ? ' · '+letter : '')
   const title = guidance.title ?? rule.hukumLabelEn
   const classifications = [rule, ...related]
   const color = TOPIC_COLORS[rule.topicId]
@@ -46,7 +54,7 @@ function RuleGroup({ examples, active, onSelect, expanded }: {
         {title}
         {guidance.condition && <span className="block mt-1 font-medium text-xs text-primary">{guidance.condition}</span>}
       </span>
-      <span className="text-xs tabular-nums text-muted-foreground">{examples.length}</span>
+      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{location}</span>
       <ChevronDown size={17} className="text-muted-foreground group-open/rule:rotate-180"/>
     </summary>
     <div className="pb-4 pl-5">
@@ -60,21 +68,16 @@ function RuleGroup({ examples, active, onSelect, expanded }: {
       {!guidance.rows && related.map(item =>
         <p key={item.ruleId} className="text-sm mt-1 text-muted-foreground">{item.hukumLabelEn}</p>)}
       <div className="flex flex-wrap gap-2 mt-3" dir="rtl">
-      {examples.map((example, i) => {
-        const { item, words } = example
-        const sample = words.map(w => w.text).join(' ')
-        const selected = active === example
-        return <button key={item.start + '-' + item.end} aria-pressed={selected}
-          aria-label={`${locationLabel(words)} · ${sample} · ${title} · ${i + 1} of ${examples.length}`}
+        <button aria-pressed={selected}
+          aria-label={`${caption} · ${sample} · ${title}`}
           onClick={() => onSelect(example)}
           className="min-w-[66px] max-w-full rounded-xl border flex flex-col items-center px-2 pt-1 pb-1.5 hover:shadow-sm transition-colors"
           style={{borderColor: selected ? color : 'var(--border)', backgroundColor: selected ? color+'14' : 'var(--card)'}}>
           <span className="text-[26px] leading-[1.8]">
-            <ColoredText text={sample} marks={[item]} offset={words[0].start} emphasize />
+            <ColoredText text={sample} marks={[example.target]} offset={words[0].start} emphasize />
           </span>
-          <span dir="ltr" className="text-xs font-medium tabular-nums text-muted-foreground">{locationLabel(words)}</span>
+          <span dir="ltr" className="text-xs font-medium tabular-nums text-muted-foreground">{caption}</span>
         </button>
-      })}
       </div>
       <div className="flex items-baseline justify-between flex-wrap gap-x-3 mt-2 text-muted-foreground">
         <span className="text-xs">Source · {Array.from(new Set(classifications.map(item => item.source))).join(' · ')}
@@ -111,19 +114,11 @@ function StudyPanel({ data, initialWord, meanings }: {data: Breakdown; initialWo
   const body = useRef<HTMLDivElement>(null)
   const letters = consonants(data.text)
   const letter = selected || letters[0]
-  // Put comparisons first when a reader asks about a specific word.
   const matches = filter === undefined ? examples : examples.filter(e => intersects(words[filter], e.item))
-    .sort((a, b) => Number(!!b.guidance.rows) - Number(!!a.guidance.rows))
-  const groups = new Map<string, Example[]>()
-  for (const example of matches) {
-    const group = groups.get(example.key) ?? []
-    group.push(example)
-    groups.set(example.key, group)
-  }
   const soundMarks = (step === undefined ? sounds.flatMap(s => s.marks) : range ? [range] : [])
     .map(r => ({...r, start: words[index].start + r.start, end: words[index].start + r.end}))
   const marks = tab === 1 ? soundMarks
-    : tab === 2 ? letterMarks(data.text, letter) : tab === 0 && active ? [active.item] : guide.marks
+    : tab === 2 ? letterMarks(data.text, letter) : tab === 0 && active ? [active.target] : guide.marks
   const focus = tab === 1 ? index : tab === 0 ? (active?.words[0].index ?? filter) : undefined
 
   // Move only the verse strip, keeping the rule list and the reader behind it still.
@@ -178,7 +173,7 @@ function StudyPanel({ data, initialWord, meanings }: {data: Breakdown; initialWo
         {words.map(word => {
           if (!word.number) return <span className="font-arabic text-2xl" key={word.index}>{word.text}</span>
           const lit = tab === 2 ? marks.some(mark => intersects(word, mark))
-            : tab === 0 && active ? intersects(word, active.item) : focus === word.index
+            : tab === 0 && active ? intersects(word, active.target) : focus === word.index
           const color = tab === 0 && active && lit ? TOPIC_COLORS[active.item.topicId] : undefined
           return <button key={word.index} aria-pressed={lit} aria-label={`Word ${word.number} · ${word.text}`}
             onClick={() => chooseWord(word.index)}
@@ -197,7 +192,11 @@ function StudyPanel({ data, initialWord, meanings }: {data: Breakdown; initialWo
               : filter === undefined ? 'Choose a word to see its rules.' : 'Word '+words[filter].number+' · '+matches.length+(matches.length === 1 ? ' match' : ' matches')}
           </span>
           {(active || filter !== undefined) && <button className="flex items-center gap-1 shrink-0 text-primary font-semibold py-1"
-            onClick={() => {setActive(undefined); setFilter(undefined)}}><X size={13}/>Show all</button>}
+            onClick={() => {
+              setActive(undefined)
+              setFilter(undefined)
+              if (body.current) body.current.scrollTop = 0
+            }}><X size={13}/>Show all</button>}
         </> : tab === 1 ? <span>Word {words[index].number} of {total} · {step === undefined ? meanings?.[words[index].number!] || 'Tap a sound for details' : sounds[step].name}</span>
           : <span>Choose a letter below to find it in the ayah.</span>}
       </div>
@@ -223,11 +222,12 @@ function StudyPanel({ data, initialWord, meanings }: {data: Breakdown; initialWo
               <p className="text-sm text-muted-foreground">{detail}</p>
             </div>
           ))}
-        </> : groups.size === 0 ? <div className="py-6 text-sm text-center">
+        </> : matches.length === 0 ? <div className="py-6 text-sm text-center">
           <p>No color rules here. You can still study the pronunciation.</p>
           <button className="text-primary font-semibold mt-2" onClick={() => setTab(1)}>View word sounds</button>
-        </div> : Array.from(groups, ([id, entries], i) =>
-          <RuleGroup key={id+'-'+filter} expanded={i === 0 || filter !== undefined} examples={entries} active={active} onSelect={chooseExample} />)}
+        </div> : matches.map((example, i) =>
+          <RuleOccurrence key={`${filter}-${example.key}-${example.item.start}-${example.item.end}`}
+            expanded={i === 0 || filter !== undefined} example={example} active={active} onSelect={chooseExample} />)}
     </div>
     <p className="text-[11px] sm:text-xs text-muted-foreground border-t py-2.5 px-4 sm:px-6">
       {tab === 2 ? 'Consonants in isolation · Hamza forms grouped as ء' : tab === 1 ? 'Quran Lab · Join within the ayah and stop at its end' : 'Ḥafṣ ʿan ʿĀṣim · Madd lengths follow al-Shāṭibiyyah'}

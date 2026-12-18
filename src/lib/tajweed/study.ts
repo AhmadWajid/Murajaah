@@ -1,5 +1,6 @@
 import type { getAyahBreakdown } from './tajweedEngineService'
 import { guidanceFor, type Guidance } from './guidance'
+import { ruleTarget } from './targets'
 import { resolveOverlaps } from './unpack'
 
 export type Breakdown = ReturnType<typeof getAyahBreakdown>
@@ -8,6 +9,7 @@ export type Mark = Pick<Occurrence, 'start' | 'end' | 'topicId'>
 export type StudyWord = { text: string; start: number; end: number; index: number; number: number }
 export type Example = {
   item: Occurrence
+  target: Mark
   words: StudyWord[]
   related: Occurrence[]
   guidance: Guidance
@@ -18,7 +20,7 @@ export type Example = {
 // letters, stop conditions and independent properties stay selectable.
 function classification(item: Occurrence) {
   const id = item.hukumId
-  if (item.ruleId === 'raa-tafkheem.1' || item.ruleId === 'raa-tarqeeq.1' || id.startsWith('raStop'))
+  if (item.ruleId === 'raa-tafkheem.1' || item.ruleId === 'raa-tarqeeq.1' || id.startsWith('raJoin') || id.startsWith('raStop'))
     return 'ra-'+item.start
   if (item.categoryId === 'tafkheem-ranks') return 'rank-'+item.start+'-'+(item.ruleId.endsWith('.3') ? 'stop' : 'vowel')
   if (item.topicId === 'noon-tanween' || item.topicId === 'meem-sakinah' ||
@@ -68,9 +70,12 @@ export function studyGuide(data: Breakdown) {
     const next = words[sample[0].index+1]
     if (guidance.nextWord && sample.length === 1 && next?.number) sample.push(next)
     const key = family.map(s => s.ruleId).join('+')+'-'+(guidance.condition ?? '')+'-'+(guidance.title ?? '')
-    examples.push({ item, words: sample, related, guidance, key })
+    examples.push({ item, target: ruleTarget(data.text, item), words: sample, related, guidance, key })
   }
-  const marks = resolveOverlaps(rules).filter(mark => mark.topicId !== 'waqf')
+  // Source spans can start on a preceding letter. Follow the highlighted
+  // sound, keeping the source order for rules on the same target.
+  examples.sort((a, b) => a.target.start - b.target.start || a.target.end - b.target.end)
+  const marks = resolveOverlaps(rules.filter(s => s.topicId !== 'waqf').map(s => ruleTarget(data.text, s)))
   return { words, examples, marks, total: number }
 }
 

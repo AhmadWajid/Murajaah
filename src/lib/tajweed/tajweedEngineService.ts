@@ -8,6 +8,7 @@
 
 import { cues, contextualSpans, getPronunciation } from './phonetics'
 import { hams, hamsSpans } from './hams'
+import { ruleTarget } from './targets'
 import { getCorpus } from './corpus'
 import { getAnnotations } from './annotations'
 import { getAyahText } from './edition'
@@ -88,8 +89,8 @@ function corpus(): Corpus {
 export function getAyahTajweed(surah: number, ayah: number): AyahTajweedData {
   const text = getAyahText(surah, ayah)
   const rawSpans = getAllSpans(surah, ayah, text)
-  const applicable = rawSpans.filter(s => !s.superseded)
-  const spans = resolveOverlaps(applicable)
+  const applicable = rawSpans.filter(s => !s.superseded).map(s => ruleTarget(text, s))
+  const spans = resolveOverlaps(applicable.filter(s => s.topicId !== 'waqf'))
   const words = splitIntoWords(text, spans, surah, ayah)
   const overlaps = applicable.filter(s => !spans.includes(s))
   if (overlaps.length) {
@@ -152,7 +153,7 @@ function ruleSource(span: Span) {
   if (span.topicId === 'hams') return 'Murajaah'
   if (!span.categoryId.startsWith('cue-')) return 'Quranpedia'
   if (['wasl', 'waqf'].includes(span.topicId) ||
-    ['ishmam', 'tasheel', 'silahJoin', 'munfasilJoin', 'shortened', 'iwad'].includes(span.hukumId)) return 'Murajaah'
+    ['ishmam', 'tasheel', 'raJoinLight', 'raJoinHeavy', 'silahJoin', 'munfasilJoin', 'shortened', 'iwad'].includes(span.hukumId)) return 'Murajaah'
   return 'Quran Lab'
 }
 

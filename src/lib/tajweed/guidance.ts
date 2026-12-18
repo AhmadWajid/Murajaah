@@ -23,7 +23,7 @@ export function guidanceFor(rules: Occurrence[], word: StudyWord): Guidance {
   const atEnd = /^[\p{M}۩]*$/u.test(tail)
   if (rules[1]?.hukumId.startsWith('raStop')) {
     return { title: 'Rāʾ at the end of the ayah', detail: 'At a stop, drop the final vowel.',
-      rows: [['Joining · Quranpedia', id === 'raa-tafkheem' ? 'Heavy' : 'Light'],
+      rows: [['Joining · '+item.source, id === 'raa-tafkheem' || id === 'raJoinHeavy' ? 'Heavy' : 'Light'],
         ['Stopping · Quran Lab', rules[1].hukumId === 'raStopHeavy' ? 'Heavy' : 'Light']] }
   }
   if (item.categoryId === 'tafkheem-ranks') {
@@ -67,8 +67,8 @@ export function guidanceFor(rules: Occurrence[], word: StudyWord): Guidance {
   // Only a final, vowelled consonant can acquire a new sukūn here. Exclude
   // silent alifs, doubled endings, and fatḥah tanween that becomes ʿiwaḍ.
   const beforeFinal = /^ۡ?[ء-غف-ي][ٌٍَُِٖٞ]\p{M}*$/u.test(tail)
-  if (beforeFinal && (id === 'madd-tabee-kalimi' || id === 'madd-badal' || id === 'daggerAlif')) return {
-    title: id === 'madd-badal' ? 'Madd badal' : 'Natural madd',
+  if (beforeFinal && (id === 'madd-tabee-kalimi' || id === 'madd-badal' || id === 'badal' || id === 'daggerAlif')) return {
+    title: id === 'madd-badal' || id === 'badal' ? 'Madd badal' : 'Natural madd',
     detail: (id === 'daggerAlif' ? 'The small alif gives a long ā. ' : '')+'At a stop the final consonant loses its vowel, giving madd ʿāriḍ.',
     rows: [[joined, '2 counts'], [stopped, atStop]] }
   if (beforeFinal && (id === 'leen-yaa' || id === 'leen-waw')) return {
@@ -89,13 +89,31 @@ export function guidanceFor(rules: Occurrence[], word: StudyWord): Guidance {
     title: id === 'meem-mushaddadah' ? 'Initial mīm with shaddah' : 'Initial nūn with shaddah',
     detail: 'The doubling comes from joining the preceding word.',
     rows: [['Starting here', 'Read a single letter'], ['Joining from before', '2 counts of ghunnah']] }
-  if (id === 'qalqalah-kubra') return {
-    title: 'Qalqalah · strong echo', condition: 'When stopping',
-    detail: 'At a stop, give the final consonant an echo without adding a vowel.' }
+  if (id === 'mergeWaw') return {
+    condition: 'When joining', detail: item.ruleLabelEn,
+    rows: [[joined, 'One doubled wāw'], [stopped, 'End with the soft “aw” glide']] }
+  if (id === 'qalqalah-sughra') return {
+    title: 'Minor qalqalah', condition: 'Within the word',
+    detail: 'Give the highlighted letter a brief echo. It has sukūn, so release it without adding a vowel.' }
+  if (id === 'qalqalah-kubra') {
+    const doubled = item.text.includes('ّ')
+    const sakin = !/[ٌٍَُِٖٞ]/u.test(item.text)
+    return {
+      title: doubled ? 'Qalqalah · strongest echo' : 'Qalqalah · strong echo',
+      condition: 'When stopping',
+      detail: doubled ? 'Hold the doubled letter, then release it once without adding a vowel.'
+        : 'Release the final letter without adding a vowel.',
+      rows: [[joined, sakin ? 'Light echo' : 'Read the vowel without an echo'],
+        [stopped, doubled ? 'Strongest echo' : 'Strong echo']] }
+  }
   if (id.startsWith('raStop') ||
     ['raa-either-permissible.3','raa-either-permissible.4'].includes(ruleId)) return { condition: 'When stopping' }
-  if (id === 'qalqalah-mutatarrifa') return { title: 'Qalqalah at a word ending', rows: [[joined, 'Light echo'], [stopped, 'Stronger echo']] }
-  if (['raa-tafkheem.1','raa-tarqeeq.1'].includes(ruleId) && atEnd) return { condition: 'When continuing' }
+  if (id === 'qalqalah-mutatarrifa') return {
+    title: 'Qalqalah at a word ending', detail: 'The final letter already has sukūn. Release it without adding a vowel.',
+    rows: [[joined, 'Light echo'], [stopped, 'Stronger echo']] }
+  const vowelledRa = ['raa-tafkheem.1','raa-tarqeeq.1'].includes(ruleId) ||
+    (['raHeavy','raLight'].includes(id) && /[ٌٍَُِٖٞ]/u.test(tail))
+  if (atEnd && vowelledRa) return { condition: 'When continuing' }
   if (item.text.includes(' ') || id === 'sakt' || id === 'optionalSakt') return { condition: 'When joining' }
   return {}
 }

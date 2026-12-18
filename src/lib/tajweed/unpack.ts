@@ -97,10 +97,9 @@ function hukumPriority(hukumId: string): number {
   if (hukumId === 'madd-tabee-kalimi' || hukumId === 'leen-waw' ||
       hukumId === 'leen-yaa') return 6
 
-  // Qalqalah — major (at pause) is more specific than minor
-  if (hukumId === 'qalqalah-kubra') return 2
-  if (hukumId === 'qalqalah-mutatarrifa') return 3
-  if (hukumId === 'qalqalah-sughra') return 4
+  // Prefer an audible echo over an intrinsic weight or letter relation.
+  // Opening ṣād is read by name and keeps its obligatory madd color.
+  if (hukumId.startsWith('qalqalah-')) return 1
 
   // Noon/tanween — idgham and iqlab are more specific than izhar
   if (hukumId.startsWith('idgham')) return 3
