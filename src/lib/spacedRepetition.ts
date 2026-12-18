@@ -27,8 +27,8 @@ export interface MemorizationItem {
   // When true, intervals stay short until the student builds confidence
   isBeginner?: boolean;
   // Progress offset: count minus this value is consecutive successful spaced reviews.
-  // Reset on enabling/Hard; shifted on same-day successes to avoid false graduation.
-  // Retained through Adaptive transition; absent on unrestricted mature passages.
+  // Reset on enabling/Hard and shifted for practice to avoid false graduation.
+  // Retained through Adaptive transition and then cleared.
   beginnerStartedAtReview?: number;
   // FSRS memory state: stability (days until 90% recall) and difficulty (1-10)
   // Used by the adaptive algorithm. Derived from interval/easeFactor for old items.
@@ -40,9 +40,9 @@ export type ReviewRating = 'easy' | 'medium' | 'hard';
 export type RecallQuality = 'perfect' | 'partial' | 'hint-needed' | 'forgot';
 
 import { SPACED_REPETITION, UI } from './constants';
-import { generateMemorizationId, getUserTimeZone, getTodayInUserTimeZone, addDaysInUserTimeZone, toUserTimeZoneDate } from './utils';
+import { generateMemorizationId, getUserTimeZone, getTodayInUserTimeZone, toUserTimeZoneDate } from './utils';
 import { DateTime } from 'luxon';
-import { calculateReviewInterval, getReviewSettings, ReviewSettings } from './reviewAlgorithms';
+import { calculateReviewInterval, getReviewSettings, passageSize, ReviewSettings } from './reviewAlgorithms';
 
 /**
  * Update a memorization item's review interval based on the rating.
@@ -54,10 +54,11 @@ import { calculateReviewInterval, getReviewSettings, ReviewSettings } from './re
 export function updateInterval(
   item: MemorizationItem,
   rating: ReviewRating,
-  userTimeZone?: string
+  userTimeZone?: string,
+  items: readonly MemorizationItem[] = [],
 ): MemorizationItem {
   const settings = getReviewSettings();
-  return calculateReviewInterval(item, rating, settings, userTimeZone);
+  return calculateReviewInterval(item, rating, settings, userTimeZone, undefined, items);
 }
 
 /**
@@ -67,9 +68,10 @@ export function updateIntervalWithSettings(
   item: MemorizationItem,
   rating: ReviewRating,
   settings: ReviewSettings,
-  userTimeZone?: string
+  userTimeZone?: string,
+  items: readonly MemorizationItem[] = [],
 ): MemorizationItem {
-  return calculateReviewInterval(item, rating, settings, userTimeZone);
+  return calculateReviewInterval(item, rating, settings, userTimeZone, undefined, items);
 }
 
 /** A complete recitation is scheduled once, using its weakest ayah.
@@ -77,6 +79,7 @@ export function updateIntervalWithSettings(
  */
 export function updateIndividualAyahRating(
   item: MemorizationItem, ayahNumber: number, rating: ReviewRating, userTimeZone?: string,
+  items: readonly MemorizationItem[] = [],
 ): { updatedItem: MemorizationItem; shouldSplit: boolean; newItems?: MemorizationItem[] } {
   if (!Number.isInteger(ayahNumber) || ayahNumber < item.ayahStart || ayahNumber > item.ayahEnd) {
     throw new RangeError('Ayah outside passage');
@@ -94,16 +97,23 @@ export function updateIndividualAyahRating(
   }
   const values = Object.values(ratings);
   const overall = values.includes('hard') ? 'hard' : values.includes('medium') ? 'medium' : 'easy';
-  return { updatedItem: updateInterval(item, overall, userTimeZone), shouldSplit: false };
+  return { updatedItem: updateInterval(item, overall, userTimeZone, items), shouldSplit: false };
 }
 
 export function getDueItems(items: MemorizationItem[], userTimeZone?: string): MemorizationItem[] {
   const tz = userTimeZone || getUserTimeZone();
   const today = getTodayInUserTimeZone(tz);
-  return items.filter(item => 
-    (!DateTime.fromISO(item.nextReview, { zone: tz }).isValid || toUserTimeZoneDate(item.nextReview, tz) <= today)
-    // Removed the completedToday filter to allow multiple reviews per day
+  return items.filter(item =>
+    !DateTime.fromISO(item.nextReview, { zone: tz }).isValid || toUserTimeZoneDate(item.nextReview, tz) <= today
   );
+}
+
+// Count the size of each completed passage once, even after repeated practice.
+// Separate overlapping ranges still represent separate recitations.
+export function dailyWorkload(items: MemorizationItem[], today: string, due: MemorizationItem[]) {
+  const completed = items.reduce((sum, item) => sum + (item.completedToday === today ? passageSize(item) : 0), 0);
+  const remaining = due.reduce((sum, item) => sum + (item.completedToday !== today ? passageSize(item) : 0), 0);
+  return { completed, remaining };
 }
 
 export function getUpcomingReviews(items: MemorizationItem[], days: number = UI.UPCOMING_DAYS_DEFAULT, userTimeZone?: string): MemorizationItem[] {
@@ -113,7 +123,7 @@ export function getUpcomingReviews(items: MemorizationItem[], days: number = UI.
 
   return items.filter(item => {
     const reviewDate = DateTime.fromISO(item.nextReview, { zone: tz }).startOf('day');
-    return reviewDate >= today && reviewDate <= futureDate;
+    return reviewDate > today && reviewDate <= futureDate;
   }).sort((a, b) => {
     const aDate = DateTime.fromISO(a.nextReview, { zone: tz }).toMillis();
     const bDate = DateTime.fromISO(b.nextReview, { zone: tz }).toMillis();
@@ -158,12 +168,12 @@ export async function createMemorizationItem(
     initialDifficulty = 5;
   } else if (age <= 30) {
     // Early established — memory is somewhat stable
-    initialInterval = 4;
+    initialInterval = 2;
     initialStability = 4;
     initialDifficulty = 4;
   } else {
     // Well established — memory is solid, can wait longer
-    initialInterval = 7;
+    initialInterval = age >= 60 ? 3 : 2;
     initialStability = 8.3; // FSRS w3 (Easy initial stability)
     initialDifficulty = 3;
   }
@@ -178,7 +188,9 @@ export async function createMemorizationItem(
     easeFactor: SPACED_REPETITION.INITIAL_EASE_FACTOR,
     reviewCount: 0,
     createdAt: today,
-    memorizationAge: memorizationAge || 0,
+    memorizationAge: age,
+    isBeginner: age <= 7,
+    beginnerStartedAtReview: age <= 7 ? 0 : undefined,
     rukuStart: rukuInfo.startRuku,
     rukuEnd: rukuInfo.endRuku,
     rukuCount: rukuInfo.rukuCount,

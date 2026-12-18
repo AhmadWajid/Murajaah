@@ -7,7 +7,9 @@ import { Button } from './ui/button'
 import { Input } from './ui/input'
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog'
 import { SURAH_NAMES, getAyahCount, validateAyahRange } from '@/lib/quran'
-import { createMemorizationItem, type MemorizationItem } from '@/lib/spacedRepetition'
+import { createMemorizationItem, dailyWorkload, getDueItems, type MemorizationItem } from '@/lib/spacedRepetition'
+import { dailyTarget, getReviewSettings } from '@/lib/reviewAlgorithms'
+import { getTodayISODate } from '@/lib/utils'
 import { addNewReviews } from '@/lib/storageService'
 import AyahRangeFields from './AyahRangeFields'
 import { reviewRanges, reviewSearch, type ReviewVerse, type ReviewRange } from '@/lib/reviewRanges'
@@ -25,11 +27,11 @@ interface ReviewProps {
 }
 
 const familiarity = [
-  {label:'New', age:0, hint:'Review often while you learn.'},
-  {label:'Familiar', age:14, hint:'Start with moderate intervals between reviews.'},
-  {label:'Confident', age:90, hint:'Leave more time between reviews.'},
+  {label:'New', age:0, hint:'Start today and come back tomorrow.'},
+  {label:'Familiar', age:14, hint:'Test yourself today. Adaptive allows up to 2 days after Easy.'},
+  {label:'Confident', age:90, hint:'Test yourself today. Adaptive allows up to 3 days after Easy.'},
 ]
-type Mode = 'Page' | 'Whole surah' | 'Range' | 'Pick ayahs'
+type Mode = 'Page' | 'Range' | 'Pick ayahs'
 const choice = 'min-h-11 rounded-lg text-sm font-medium text-muted-foreground hover:text-primary aria-pressed:bg-card aria-pressed:text-primary aria-pressed:shadow-sm'
 const verseKey = (v: ReviewVerse) => v.surah + ':' + v.ayah
 const ayahLabel = (r: ReviewRange) => r.ayahStart === r.ayahEnd ? 'Ayah '+r.ayahStart : 'Ayahs '+r.ayahStart+'–'+r.ayahEnd
@@ -51,6 +53,8 @@ function ReviewEditor({currentSurah, currentAyah, currentPage, pageData, selecte
   const [start, setStart] = useState(initialAyah)
   const [end, setEnd] = useState(initialAyah)
   const [level, setLevel] = useState(0)
+  const [workload] = useState(() => dailyWorkload(items, getTodayISODate(), getDueItems(items)))
+  const target = dailyTarget(getReviewSettings().dailyAyahs)
   const [name, setName] = useState<string>()
   const [description, setDescription] = useState('')
   const [saving, setSaving] = useState(false)
@@ -60,14 +64,20 @@ function ReviewEditor({currentSurah, currentAyah, currentPage, pageData, selecte
   const numbers = Array.from({length:max}, (_, i) => i+1)
   const range = validateAyahRange(surah, first, last) ? numbers.slice(first-1,last) : []
   const verses = mode === 'Page' ? page : mode === 'Pick ayahs' ? picked :
-    (mode === 'Range' ? range : numbers).map(ayah => ({surah, ayah}))
+    range.map(ayah => ({surah, ayah}))
   const ranges = reviewRanges(verses)
   const selections = ranges.filter(r => !items.some(item => item.surah === r.surah && item.ayahStart === r.ayahStart && item.ayahEnd === r.ayahEnd))
   const skipped = ranges.length - selections.length
+  const addedAyahs = selections.reduce((sum, r) => sum + r.ayahEnd - r.ayahStart + 1, 0)
+  const planned = workload.completed + workload.remaining + addedAyahs
   const summary = selections.map(r => r.surahName+' · '+ayahLabel(r)).join(', ')
+  const whole = mode === 'Range' && first === 1 && last === max
   const autoName = mode === 'Page' ? 'Page '+currentPage+' · '+selections.map(r => r.surahName).join(', ')
-    : mode === 'Whole surah' ? SURAH_NAMES[surah].name : summary
+    : whole ? SURAH_NAMES[surah].name : summary
   const title = name ?? autoName
+  const saveLabel = selections.length > 1 ? 'Add '+selections.length+' reviews'
+    : !selections.length || mode === 'Page' ? 'Add review'
+    : whole ? 'Add whole surah' : 'Add '+ayahLabel(selections[0]).toLowerCase()
   const chosen = new Set(picked.map(verseKey))
 
   useLayoutEffect(() => {
@@ -85,8 +95,7 @@ function ReviewEditor({currentSurah, currentAyah, currentPage, pageData, selecte
     setSurah(r.surah)
     setStart(String(r.ayahStart))
     setEnd(String(r.ayahEnd))
-    if (direct) setMode('Range')
-    else if (mode !== 'Pick ayahs') setMode(surah && mode === 'Range' ? 'Range' : 'Whole surah')
+    if (direct || mode !== 'Pick ayahs') setMode('Range')
     setSearching(false)
   }
 
@@ -102,8 +111,6 @@ function ReviewEditor({currentSurah, currentAyah, currentPage, pageData, selecte
           : title.trim() + (selections.length > 1 ? ' - Part '+(index+1) : '')
         item.description = description.trim()
         item.tags = []
-        item.isBeginner = level === 0
-        if (item.isBeginner) item.beginnerStartedAtReview = 0
         return item
       }))
       await addNewReviews(reviews)
@@ -127,8 +134,8 @@ function ReviewEditor({currentSurah, currentAyah, currentPage, pageData, selecte
       </DialogTitle>
       <DialogDescription className="sr-only">Choose verses and how well you know them.</DialogDescription>
       {searching ? <SurahPicker onSelect={select}/> : <>
-        <div className="overflow-y-auto overscroll-contain px-5 pb-3 space-y-5">
-          <div className="space-y-3">
+        <div className="overflow-y-auto overscroll-contain px-5 pb-3 space-y-3">
+          <div className="space-y-2">
             {mode === 'Page' ?
               <div className="flex items-center gap-2 justify-between">
                 <h3 className="font-semibold">Page {currentPage}</h3>
@@ -141,25 +148,29 @@ function ReviewEditor({currentSurah, currentAyah, currentPage, pageData, selecte
                 </span>
                 <span className="text-sm font-medium text-primary">Change</span>
               </button>
-              <div className="grid grid-cols-3 p-1 bg-muted rounded-xl" role="group" aria-label="Choose ayahs">
-                {(['Whole surah','Range','Pick ayahs'] as const).map(m =>
-                  <button className={choice} key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>{m}</button>)}
-              </div>
               {mode === 'Range' && <AyahRangeFields surah={surah} start={start} end={end} onChange={(a,b) => {setStart(a); setEnd(b)}}/>}
+              <div className="flex items-center justify-between gap-2 text-sm font-medium text-primary">
+                <button type="button" className="min-h-11 hover:underline" onClick={() => setMode(mode === 'Range' ? 'Pick ayahs' : 'Range')}>
+                  {mode === 'Range' ? 'Pick individually' : 'Use a range'}
+                </button>
+                {mode === 'Range' && !whole && <button type="button" className="min-h-11 hover:underline" onClick={() => {
+                  setStart('1'); setEnd(String(max)); setMode('Range')
+                }}>Whole surah</button>}
+              </div>
               {mode === 'Pick ayahs' && <div>
                 <div className="flex gap-3 items-center text-sm mb-2 text-muted-foreground">
                   <span className="mr-auto">{picked.length} selected</span>
-                  <button className="text-primary py-2" onClick={() => setPicked([...picked.filter(v => v.surah !== surah), ...numbers.map(ayah => ({surah,ayah}))])}>Select surah</button>
-                  <button className="text-primary py-2" onClick={() => setPicked([])}>Clear</button>
+                  <button className="text-primary min-h-11" onClick={() => setPicked([...picked.filter(v => v.surah !== surah), ...numbers.map(ayah => ({surah,ayah}))])}>Select surah</button>
+                  <button className="text-primary min-h-11" onClick={() => setPicked([])}>Clear</button>
                 </div>
-                <div ref={grid} className="relative max-h-40 overflow-y-auto overscroll-contain grid grid-cols-6 sm:grid-cols-8 gap-1">
+                <div ref={grid} className="relative max-h-40 overflow-y-auto overscroll-contain grid grid-cols-[repeat(auto-fit,minmax(42px,1fr))] gap-1">
                   {numbers.map(ayah => {
                     const key = verseKey({surah,ayah})
                     const selected = chosen.has(key)
                     return <button key={ayah} data-current={surah === currentSurah && ayah === currentAyah}
                       onClick={() => setPicked(selected ? picked.filter(v => verseKey(v) !== key) : [...picked, {surah,ayah}])}
                       aria-label={'Ayah '+ayah} aria-pressed={selected}
-                      className="rounded-lg h-10 text-sm bg-muted hover:bg-secondary aria-pressed:bg-primary aria-pressed:text-primary-foreground">
+                      className="rounded-lg h-11 text-sm bg-muted hover:bg-secondary aria-pressed:bg-primary aria-pressed:text-primary-foreground">
                       {ayah}
                     </button>
                   })}
@@ -167,10 +178,10 @@ function ReviewEditor({currentSurah, currentAyah, currentPage, pageData, selecte
               </div>}
               {!!page.length && <button className="text-sm font-medium text-primary py-1" onClick={() => setMode('Page')}>Use page {currentPage}</button>}
             </>}
-            <div role="status" className={'text-sm text-primary break-words overflow-y-auto '+(mode === 'Pick ayahs' ? 'h-12' : 'max-h-28')}>
-              {summary || (skipped ? 'Already in your reviews.' : mode === 'Range' ? null : 'Choose ayahs to review.')}
-              {skipped > 0 && !!summary && <p>{skipped} already scheduled and left unchanged.</p>}
-            </div>
+            {(skipped > 0 || mode !== 'Range') && <div role="status" className="text-sm text-primary break-words overflow-y-auto max-h-24">
+              {mode !== 'Range' && (summary || (!skipped && 'Choose ayahs to review.'))}
+              {skipped > 0 && <p>{summary ? skipped+' already scheduled and left unchanged.' : 'Already in your reviews.'}</p>}
+            </div>}
           </div>
           <div>
             <h3 className="text-sm font-medium mb-2">How well do you know it?</h3>
@@ -187,12 +198,14 @@ function ReviewEditor({currentSurah, currentAyah, currentPage, pageData, selecte
             <label className="block mt-3">Description<Input value={description} onChange={e => setDescription(e.target.value)}/></label>
           </details>
           {!title.trim() && selections.length > 0 && <button className="text-primary text-sm" onClick={() => setName(undefined)}>Use suggested name</button>}
+          {addedAyahs > 0 && planned > target && <p className="rounded-lg bg-secondary p-3 text-xs leading-relaxed">
+            This brings today’s total to {planned} ayahs. Your goal is {target}. You can add a shorter range or keep the full passage.
+          </p>}
           {failed && <p role="alert" className="text-sm text-destructive">Couldn’t save. Check your reviews before retrying.</p>}
         </div>
-        <div className="border-t flex items-center gap-3 px-5 py-4">
-          <Button variant="ghost" size="xl" disabled={saving} onClick={onClose}>Cancel</Button>
+        <div className="border-t flex items-center px-5 py-4">
           <Button size="xl" className="flex-1" onClick={save} disabled={saving || !title.trim() || !selections.length}>
-            {saving ? 'Saving…' : selections.length > 1 ? 'Add '+selections.length+' reviews' : 'Add review'}
+            {saving ? 'Saving…' : saveLabel}
           </Button>
         </div>
       </>}
@@ -216,7 +229,7 @@ function SurahPicker({onSelect}: {onSelect: (range: ReviewRange, direct: boolean
         className="min-w-0 flex-1 outline-none text-base sm:text-sm" onChange={e => {setQuery(e.target.value); setCursor(0)}}
         onKeyDown={e => {
           if (!results.length) return
-          if (e.key === 'Enter') onSelect(results[cursor], direct)
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); onSelect(results[cursor], direct) }
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault()
             setCursor((cursor + (e.key === 'ArrowUp' ? -1 : 1) + results.length) % results.length)

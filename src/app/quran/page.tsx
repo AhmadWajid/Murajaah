@@ -7,8 +7,7 @@ import { addMemorizationItem, updateMemorizationItem, getMemorizationItem, toggl
 import { SYNC_DATA_EVENT } from '@/lib/syncClient';
 import { useOptimizedData } from '@/lib/hooks/useOptimizedData';
 import { MistakeData } from '@/lib/storageService';
-import { MemorizationItem, updateInterval, updateIntervalWithSettings, updateIndividualAyahRating, createMemorizationItem } from '@/lib/spacedRepetition';
-import { getReviewSettings } from '@/lib/reviewAlgorithms';
+import { MemorizationItem, updateIndividualAyahRating, createMemorizationItem } from '@/lib/spacedRepetition';
 import { pageForAyah, pageReferences, pageCount as TOTAL_QURAN_PAGES, surahList } from '@/lib/readerIndex';
 import { getReaderPage, getPageTranslation, withTranslation, type ReadingLayout } from '@/lib/readerPage';
 import { TajweedFocus } from '@/components/TajweedFocus';
@@ -96,7 +95,7 @@ function QuranPageContent() {
   const [failedPage, setFailedPage] = useState<number>();
   const [reload, setReload] = useState(0);
   const [target, setTarget] = useState<{surah: number; ayah: number; top?: boolean} | null>(null);
-  const [indexOpen, setIndexOpen] = useState(true);
+  const [indexOpen, setIndexOpen] = useState(false);
   const [highlightedRange, setHighlightedRange] = useState<{surah: number, start: number, end: number} | null>(null);
   const [selectedAyahs, setSelectedAyahs] = useState<Set<{surah: number, ayah: number}>>(new Set());
   const [openReviewDropdown, setOpenReviewDropdown] = useState<string | null>(null);
@@ -664,7 +663,7 @@ function QuranPageContent() {
 
       if (item) {
         // Rate this individual verse, not the whole range
-        const { updatedItem } = updateIndividualAyahRating(item, ayahNumber, rating);
+        const { updatedItem } = updateIndividualAyahRating(item, ayahNumber, rating, undefined, memorizationItems);
         await updateMemorizationItem(updatedItem);
         await refreshData();
       }
@@ -673,15 +672,9 @@ function QuranPageContent() {
     }
   };
 
-  const handleOverallRating = async (item: any) => {
-    if (item && item.rating) {
-      const rating = item.rating;
-      const { rating: _rating, ...itemWithoutRating } = item;
-      const settings = getReviewSettings();
-      const updatedItem = updateIntervalWithSettings(itemWithoutRating, rating, settings);
-      await updateMemorizationItem(updatedItem);
-      await refreshData();
-    }
+  const handleOverallRating = async (updatedItem: MemorizationItem) => {
+    await updateMemorizationItem(updatedItem);
+    await refreshData();
   };
 
   const handleToggleMistake = async (surahNumber: number, ayahNumber: number) => {
@@ -757,10 +750,10 @@ function QuranPageContent() {
     setCurrentAyah(verse.ayah);
     setActiveAyah(verse);
     if (practice && readingLayout === 'continuous') setPractice(verse.surah+':'+verse.ayah);
-    if (readingLayout === 'continuous' && currentPage === page) {
+    if (currentPage === page) {
       const rect = document.getElementById(`ayah-${verse.surah}-${verse.ayah}`)?.getBoundingClientRect();
       const top = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
-      const bottom = document.querySelector('[data-reader-dock]')?.getBoundingClientRect().top ?? window.innerHeight;
+      const bottom = document.querySelector('[data-reader-dock], .recitation')?.getBoundingClientRect().top ?? window.innerHeight;
       if (rect && rect.top >= top && rect.bottom <= bottom) return;
     }
     setTarget(verse);
@@ -823,7 +816,7 @@ function QuranPageContent() {
       {/* Header */}
       <AppHeader 
         pageType="quran"
-        quranHeaderComponent={<>
+        quranHeaderComponent={
           <QuranHeaderContent
             indexOpen={indexOpen}
             onToggleIndex={() => setIndexOpen(v => !v)}
@@ -877,15 +870,7 @@ function QuranPageContent() {
             pageData={pageData}
             mistakes={mistakes}
           />
-          <AudioPlayer track={track} reciterId={selectedReciter} paused={paused} setPaused={setPaused}
-            onStop={() => setTrack(null)}
-            onLocate={followAudio}
-            onChange={verse => {
-              setTrack(verse);
-              setPaused(false);
-              followAudio(verse);
-            }}/>
-        </>}
+        }
       />
 
       {/* Revision Input Modal */}
@@ -993,6 +978,15 @@ function QuranPageContent() {
         </div>
       </div>
       </MemorizeContext.Provider>
+
+      <AudioPlayer track={track} reciterId={selectedReciter} paused={paused} setPaused={setPaused}
+        onStop={() => setTrack(null)}
+        onLocate={followAudio}
+        onChange={verse => {
+          setTrack(verse);
+          setPaused(false);
+          followAudio(verse);
+        }}/>
 
     </div>
     </TajweedFocus>

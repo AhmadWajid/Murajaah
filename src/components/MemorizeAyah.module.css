@@ -1,4 +1,5 @@
 .panel {
+  outline:none;
   cursor:default;
   text-align:left;
   container-type:inline-size;
@@ -30,7 +31,12 @@
 }
 .guide {margin:6px -6px -6px;padding-top:4px;min-height:42px}
 @media (min-height:560px) {
-  .guide {position:sticky;bottom:0;background:var(--card)}
+  .guide {position:sticky;bottom:var(--player-height,0px);background:var(--card)}
+}
+.panel[tabindex] .guide {margin:18px 0 0;padding-top:10px;border-top:1px solid var(--border)}
+.panel[tabindex] .bar button {min-height:44px}
+@container (max-width:475px) {
+  .panel[tabindex] .guide {margin-top:14px;padding-top:8px}
 }
 .bar {color:var(--muted-foreground)}
 .steps,.bar > [role=status] {margin-right:auto}

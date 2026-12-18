@@ -5,41 +5,50 @@
   background: var(--card);
 }
 .toolbar {
-  max-width: 1120px;
+  max-width: 1040px;
   margin-inline: auto;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 12px;
   padding: 10px 24px;
 }
 .reference {
   min-width: 0;
-  margin: 0 auto 0 8px;
-  padding-inline: 18px 8px;
+  margin-right: auto;
+  padding-left: 20px;
   border-left: 1px solid var(--border);
 }
-.progress {
-  height: 2px;
-  max-width: 800px;
-  margin-inline: auto;
+.layout, .actions { display: flex; justify-content: center; gap: 4px }
+.layout {
+  padding: 4px;
+  border-radius: 14px;
   background: var(--muted);
 }
-.tool {
+.layout button, .tool, .actions button {
   display: inline-flex;
   justify-content: center;
   align-items: center;
   gap: 8px;
-  min-width: 42px;
+  min-width: 44px;
   min-height: 44px;
-  padding: 0 12px;
+  padding: 0 14px;
   border-radius: 10px;
   font-size: 14px;
   font-weight: 500;
   color: var(--muted-foreground);
+  transition: background-color 140ms, color 140ms;
 }
-.tool:hover, .tool[aria-pressed=true] {
+.layout button { min-height: 38px; font-size: 13px }
+.tool:hover, .actions button:hover, .actions button[aria-pressed=true] {
   background: var(--secondary);
   color: var(--primary);
+}
+.actions button[data-marked=true] { background: color-mix(in srgb,var(--warning) 10%,transparent); color: var(--warning) }
+.layout button:hover { color: var(--primary) }
+.layout button[aria-pressed=true] {
+  color: var(--primary);
+  background: var(--card);
+  box-shadow: 0 1px 4px #123b2d1a;
 }
 .surface :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px }
 .sheet {
@@ -50,37 +59,86 @@
   scrollbar-gutter: stable both-edges;
   padding: 0 24px;
 }
+.sheet[data-full=false] {
+  touch-action: pan-y pinch-zoom;
+  padding-top: clamp(0px, 12dvh - 32px, 120px);
+}
+.focus {
+  max-width: 760px;
+  margin: auto;
+  padding-block: 6px 36px;
+  text-align: center;
+}
+.verse {
+  line-height: 2.25;
+  text-wrap: balance;
+  animation: enter 170ms ease-out;
+}
+@keyframes enter { from { opacity: .15 } to { opacity: 1 } }
+.reveal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: min(100%, 400px);
+  min-height: 112px;
+  border-radius: 18px;
+  color: var(--primary);
+  background: var(--secondary);
+  font-weight: 600;
+}
+.reveal:hover { box-shadow: inset 0 0 0 1px var(--primary) }
 .footer {
   padding: 0 16px env(safe-area-inset-bottom);
   background: var(--card);
 }
+.actions { margin: 8px auto 12px }
+.progress {
+  height: 3px;
+  max-width: 600px;
+  margin-inline: auto;
+  background: var(--muted);
+  border-radius: 4px;
+  overflow: hidden;
+}
 .shortPrevious { display: none }
 .controls {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: 1fr 1fr 1fr;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   margin-inline: auto;
-  padding: 12px 0;
-  max-width: 540px;
+  padding: 16px 0 20px;
+  max-width: 600px;
 }
+.controls button { height: 48px; border-radius: 12px }
+.controls button:only-child { grid-column: 1/-1; justify-self: center; width: min(100%, 300px) }
 @media (max-width: 760px) {
-  .reference { margin-left: 0; padding-left: 4px; border-left: 0 }
-  .toolbar { padding: 7px 10px; gap: 2px }
-  .tool { padding: 0; min-width: 40px }
+  .reference { padding-left: 0; border-left: 0 }
+  .toolbar { padding: 8px; gap: 4px }
+  .tool { padding: 0 }
   .tool span { display: none }
-  .sheet { padding: 0 18px; scrollbar-gutter: auto }
+  .sheet { padding-inline: 18px; scrollbar-gutter: auto }
+  .layout button { padding: 0 10px; font-size: 12px }
+  .controls { padding: 12px 0; gap: 6px }
 }
-@media (max-width: 480px) {
-  .previous { display: none }
+@media (max-width: 520px) {
+  .layout button svg, .previous { display: none }
   .shortPrevious { display: inline }
-  .controls > button { padding-inline: 8px; gap: 4px; min-width: 76px }
-  .controls > button:first-child { justify-self: end }
-  .toolbar { gap: 0; padding-inline: 6px }
-  .controls { gap: 4px; padding: 9px 0 }
+  .controls button { padding-inline: 8px; gap: 4px }
+  .controls label { padding-inline: 0 }
+  .actions button { padding: 0 8px; font-size: 13px; gap: 6px }
   .footer { padding-inline: 10px }
+  .actions { margin: 4px auto 8px }
 }
-@media (max-width: 370px) {
-  .tool { min-width: 36px }
+@media (max-width: 390px) {
+  .toolbar { gap: 0; padding-inline: 2px }
+  .layout button { padding-inline: 6px }
+  .actions button { padding-inline: 5px; font-size: 12px }
   .sheet { padding-inline: 14px }
+}
+@media (max-height: 550px) {
+  .sheet[data-full=false] { padding-top: 0 }
+  .sheet[data-full=false] > :first-child { display: none }
+  .actions, .controls { margin-block: 0; padding-block: 4px }
 }

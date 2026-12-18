@@ -6,14 +6,10 @@ import AyahTranslation, { formatTranslation } from './AyahTranslation';
 import MemorizeAyah from './MemorizeAyah';
 import { MistakeData } from '@/lib/storageService';
 import { TajweedAyahText } from './TajweedAyahText';
-import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { TajweedBreakdownModal } from './TajweedBreakdownModal';
 import { TafsirContent } from './TafsirContent';
-import { Card } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import ReviewRatingDialog from './ReviewRatingDialog';
-import { Layers, Volume2, Pause, Bookmark, TriangleAlert, BookOpen, CircleCheck, X, BookOpenCheck } from 'lucide-react';
+import { Layers, Play, Pause, Bookmark, Flag, BookOpen, CircleCheck, BookOpenCheck } from 'lucide-react';
 
 const VerseStarMedallion = ({ num, className }: { num: number; className?: string }) => (
   <svg
@@ -147,11 +143,9 @@ export default function AyahCard({
   isAyahBookmarked = false,
   onToggleAyahBookmark,
 }: AyahCardProps) {
-  // Local state for immediate visual feedback
-  const [localMistakeState, setLocalMistakeState] = useState<Record<string, boolean>>({});
   const [isMistakeLoading, setIsMistakeLoading] = useState(false);
 
-  const tafsirId = useId();
+  const card = useRef<HTMLDivElement>(null);
   const practiceId = useId();
   const practiceButton = useRef<HTMLButtonElement>(null);
   const practice = useContext(MemorizeContext);
@@ -159,25 +153,12 @@ export default function AyahCard({
   // Tajweed breakdown modal state
   const [studyWord, setStudyWord] = useState<number>();
   const [showTajweedBreakdown, setShowTajweedBreakdown] = useState(false);
-  // Inline commentary
   const [showTafsir, setShowTafsir] = useState(false);
-  const [tafsirData, setTafsirData] = useState<any>(null);
-
-  const [selectedAuthor, setSelectedAuthor] = useState<string | null>(null);
-  const [loadingTafsir, setLoadingTafsir] = useState(false);
 
   const handleMistakeToggle = async (e?: React.MouseEvent) => {
     e?.stopPropagation();
 
     if (isMistakeLoading) return; // Prevent multiple clicks
-    
-    const newMistakeState = !hasMistake;
-    
-    // Immediately update local state for instant visual feedback
-    setLocalMistakeState(prev => ({
-      ...prev,
-      [mistakeKey]: newMistakeState
-    }));
     
     setIsMistakeLoading(true);
     
@@ -188,11 +169,6 @@ export default function AyahCard({
       }
     } catch (error) {
       console.error('Error toggling mistake:', error);
-      // Revert local state on error
-      setLocalMistakeState(prev => ({
-        ...prev,
-        [mistakeKey]: !newMistakeState
-      }));
     } finally {
       setIsMistakeLoading(false);
     }
@@ -287,23 +263,9 @@ export default function AyahCard({
 
   // Check if this ayah has been marked as a mistake
   const mistakeKey = `${surahNumber}:${ayahNumber}`;
-  // Use local state for immediate feedback, fallback to props for initial state
-  const hasMistake = localMistakeState[mistakeKey] !== undefined
-    ? localMistakeState[mistakeKey]
-    : (mistakes[mistakeKey] || false);
+  // The reader already updates mistakes optimistically and rolls them back on error.
+  const hasMistake = !!mistakes[mistakeKey];
   const isMistakeHidden = hasMistake && hideMistakes;
-
-  // Sync local state with props when mistakes change
-  useEffect(() => {
-    const propValue = Boolean(mistakes[mistakeKey]);
-    setLocalMistakeState(prev => {
-      // Only update if the prop value differs from what we have locally.
-      // This keeps instant feedback (optimistic toggle) while ensuring we
-      // converge to the server state once the async refresh completes.
-      if (prev[mistakeKey] === propValue) return prev;
-      return { ...prev, [mistakeKey]: propValue };
-    });
-  }, [mistakes, mistakeKey]);
 
   // Reveal is only meaningful while the mistake is still marked.
   // If the mistake is unmarked, the reveal state is irrelevant — the
@@ -311,21 +273,67 @@ export default function AyahCard({
   const isRevealed = hasMistake && revealedMistakes.has(mistakeKey);
   const shouldShowHidden = isMistakeHidden && !isRevealed;
   const practicing = practice?.active === mistakeKey;
-  const practiceTop = useRef<number | null>(null);
-  useLayoutEffect(() => {
-    // Closing a different practice panel above this one changes the card's
-    // offset. Keep the button that was actually pressed under the pointer.
-    if (!toolsHeader && practicing && practiceTop.current !== null && practiceButton.current) {
-      const shift = practiceButton.current.getBoundingClientRect().top - practiceTop.current;
-      if (Math.abs(shift) > 1) window.scrollBy({top: shift, behavior: 'instant'});
-    }
-    practiceTop.current = null;
-  }, [practicing, toolsHeader]);
+  const restoreFocus = useRef(false);
+  const previousBottom = useRef<number | null>(null);
+  const setPractice = practice?.setActive;
 
-  const closePractice = () => {
-    practice?.setActive(null);
-    practiceButton.current?.focus({preventScroll: true});
-  };
+  function closePractice() {
+    restoreFocus.current = true;
+    setPractice?.(null);
+  }
+
+  useLayoutEffect(() => {
+    const node = card.current;
+    if (!node) return;
+    if (practicing) {
+      const header = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
+      if (node.getBoundingClientRect().top < header) node.scrollIntoView({block:'start', behavior:'instant'});
+      document.getElementById(practiceId)?.focus({preventScroll:true});
+    } else {
+      // A closed word definition can change the height above the next ayah.
+      if (previousBottom.current !== null) {
+        window.scrollBy({top:node.getBoundingClientRect().bottom - previousBottom.current, behavior:'instant'});
+        previousBottom.current = null;
+      }
+      if (restoreFocus.current) practiceButton.current?.focus({preventScroll:true});
+      restoreFocus.current = false;
+    }
+  }, [practicing, practiceId]);
+
+  useEffect(() => {
+    const node = card.current;
+    if (!practicing || !node || !setPractice) return;
+    function leave(anchorBelow: boolean) {
+      if (!node || document.querySelector('[role="dialog"]')) return;
+      const bottom = node.getBoundingClientRect().bottom;
+      if (anchorBelow) previousBottom.current = bottom;
+      setPractice?.(null);
+    }
+    function outside(event: MouseEvent) {
+      const target = event.target;
+      if (!(target instanceof Element) || node?.contains(target) ||
+          target.closest('header, .recitation, [data-slot="dialog-overlay"], [role="dialog"], [data-start-practice]')) return;
+      leave(event.clientY > (node?.getBoundingClientRect().bottom ?? Infinity));
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('[role="dialog"]')) {
+        event.preventDefault();
+        restoreFocus.current = true;
+        setPractice?.(null);
+      }
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting && node.isConnected) leave(entry.boundingClientRect.bottom <= 0);
+    });
+    observer.observe(node);
+    document.addEventListener('click', outside, true);
+    document.addEventListener('keydown', escape);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('click', outside, true);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [practicing, setPractice]);
 
   // Check if this is the first ayah of a surah (except Al-Fatiha and Al-Tawbah)
   const isFirstAyah = ayahNumber === 1 && surahNumber !== 1 && surahNumber !== 9;
@@ -335,74 +343,54 @@ export default function AyahCard({
   const readerTranslation = showTranslation && !shouldShowHidden
     ? formatTranslation(ayah.translation, finalHasBismillah) : '';
 
-  // Fetch tafsir for this ayah
-  const fetchTafsir = async () => {
-    setLoadingTafsir(true);
-    setTafsirData(null);
-    try {
-      const res = await fetch(`https://quranapi.pages.dev/api/tafsir/${surahNumber}_${ayahNumber}.json`);
-      const data = await res.json();
-      setTafsirData(data);
-      setSelectedAuthor(data.tafsirs?.[0]?.author || null);
-    } catch (e) {
-      setTafsirData(null);
-    }
-    setLoadingTafsir(false);
-  };
+  const studyActions = <>
+    <button type="button" aria-haspopup="dialog" aria-label={`Tafsir for ${mistakeKey}`}
+      onClick={() => setShowTafsir(true)}>
+      <BookOpen size={17}/>Tafsir
+    </button>
+    <button type="button" aria-haspopup="dialog" aria-label={`Tajweed details for ${mistakeKey}`}
+      onClick={() => setShowTajweedBreakdown(true)}>
+      <Layers size={17}/>Tajweed
+    </button>
+  </>;
 
-  // Mobile detection — single shared hook
-  const isMobile = useIsMobile();
-
-  const actionButtons = (
-    <div className="ayah-actions-toolbar flex items-center gap-0.5 text-muted-foreground" role="group" aria-label={`Actions for ${mistakeKey}`}
-      onKeyDown={e => {
-        if (practicing && e.key === 'Escape') { e.stopPropagation(); closePractice(); }
-      }}
-      onClick={e => e.stopPropagation()}>
-      {practice && <button ref={practiceButton} type="button" className="reader-tool study-action practice-action"
-        disabled={!!toolsHeader && !!shouldShowHidden} aria-expanded={practicing} aria-controls={practicing ? practiceId : undefined}
-        aria-label={`Memorize ${mistakeKey}`} onClick={event => {
-          if (practicing) { closePractice(); return; }
-          setShowTafsir(false);
-          practiceTop.current = event.currentTarget.getBoundingClientRect().top;
-          practice.setActive(mistakeKey);
-        }}>
-        <BookOpenCheck size={17}/><span>Memorize</span>
-      </button>}
-      <button className="reader-tool study-action text-primary" aria-label={`Tajweed details for ${mistakeKey}`}
-        onClick={() => setShowTajweedBreakdown(true)}>
-        <Layers size={17}/><span>Tajweed</span>
-      </button>
-      <button className="reader-tool study-action" aria-expanded={showTafsir} aria-controls={tafsirId}
-        aria-label={`Tafsir for ${mistakeKey}`} onClick={() => {
-          if (practicing) practice?.setActive(null);
-          if (!showTafsir && !tafsirData && !loadingTafsir) void fetchTafsir();
-          setShowTafsir(!showTafsir);
-        }}>
-        <BookOpen size={17}/><span>Tafsir</span>
-      </button>
-      {!toolsHeader && <button className="reader-tool aria-pressed:text-primary aria-pressed:bg-secondary" aria-pressed={isCurrentlyPlaying}
+  const readingActions = (
+    <div className="ayah-quick" role="group" aria-label={`Actions for ${mistakeKey}`}>
+      {!toolsHeader && <button type="button" aria-pressed={isCurrentlyPlaying}
         aria-label={`${isCurrentlyPlaying ? 'Pause' : 'Play'} audio for ${mistakeKey}`}
         onClick={() => onPlayAudio(surahNumber, ayahNumber)}>
-        {isCurrentlyPlaying ? <Pause size={17} fill="currentColor"/> : <Volume2 size={18}/>}
+        {isCurrentlyPlaying ? <Pause size={16}/> : <Play size={16}/>}
+        <span>{isCurrentlyPlaying ? 'Pause' : 'Listen'}</span>
       </button>}
       {onToggleAyahBookmark && (
-        <button className="reader-tool aria-pressed:text-primary" aria-pressed={isAyahBookmarked}
+        <button type="button" aria-pressed={isAyahBookmarked}
+          title={isAyahBookmarked ? 'Remove bookmark' : 'Bookmark this ayah'}
           aria-label={isAyahBookmarked ? 'Remove bookmark' : 'Bookmark this ayah'} onClick={onToggleAyahBookmark}>
-          <Bookmark size={17} fill={isAyahBookmarked ? 'currentColor' : 'none'}/>
-          {toolsHeader && <span className="hidden">{isAyahBookmarked ? 'Saved' : 'Save'}</span>}
+          <Bookmark size={18} fill={isAyahBookmarked ? 'currentColor' : 'none'}/>
         </button>
       )}
       {onToggleMistake && (
-        <button className="reader-tool aria-pressed:bg-warning/10 aria-pressed:text-warning" aria-pressed={!!hasMistake}
+        <button type="button" data-flag aria-pressed={!!hasMistake} title={hasMistake ? 'Remove mistake' : 'Mark as mistake'}
           aria-label={hasMistake ? 'Remove mistake' : 'Mark as mistake'}
           onClick={handleMistakeToggle} disabled={isMistakeLoading}>
-          <TriangleAlert size={17}/><span>{hasMistake ? 'Marked' : 'Mistake'}</span>
+          <Flag size={17} fill={hasMistake ? 'currentColor' : 'none'}/>
+          <span>{hasMistake ? 'Marked' : 'Mistake'}</span>
         </button>
       )}
+    </div>
+  );
+
+  const studyBar = !practicing && (
+    <div className="ayah-study" role="group" aria-label={`Study ${mistakeKey}`}>
+      {practice && <button ref={practiceButton} data-start-practice type="button"
+        disabled={!!shouldShowHidden} aria-label={`Memorize ${mistakeKey}`}
+        onClick={() => practice.setActive(mistakeKey)}>
+        <BookOpenCheck size={17}/>Memorize
+      </button>}
+      {studyActions}
       {reviewItem && onReviewComplete && (
-        <button className="reader-tool text-primary" aria-label="Finish review" onClick={() => setShowReviewRatingDropdown(true)}>
-          <CircleCheck size={18}/><span>Finish</span>
+        <button type="button" className="finish-review" aria-label="Finish review" onClick={() => setShowReviewRatingDropdown(true)}>
+          <CircleCheck size={18}/>Finish
         </button>
       )}
     </div>
@@ -438,35 +426,14 @@ export default function AyahCard({
       <MemorizeAyah key={mistakeKey} id={practiceId} surah={surahNumber} ayah={ayahNumber}
         text={ayah.text} words={ayah.words} translation={readerTranslation}
         initiallyHidden={hideWords} arabicSize={arabicFontSize} englishSize={translationFontSize}
-        close={closePractice} navigate={practice.navigate} />
+        close={closePractice} navigate={practice.navigate} studyActions={studyActions} />
       : toolsHeader ? shouldShowHidden && <button className="reader-tool text-warning" onClick={() =>
           onRevealMistake?.(surahNumber, ayahNumber)}>Reveal marked ayah</button> : arabicTextContainer}
 
     {/* English Translation */}
     {readerTranslation && !practicing &&
       <AyahTranslation size={translationFontSize}>{readerTranslation}</AyahTranslation>}
-    {showTafsir && !practicing && (
-      <section id={tafsirId} aria-label={`Tafsir for ${mistakeKey}`} className="mt-4 pt-4 border-t text-left cursor-auto"
-        onClick={e => e.stopPropagation()}>
-        <div className="flex gap-2 items-center mb-3">
-          <h3 className="font-semibold text-sm">Tafsir</h3>
-          {tafsirData?.tafsirs?.length > 0 && (
-            <select aria-label="Commentary source" value={selectedAuthor || ''}
-              className="max-w-full min-w-0 bg-card border rounded-lg p-2 text-sm"
-              onChange={e => setSelectedAuthor(e.target.value)}>
-              {tafsirData.tafsirs.map((t: {author:string}) => <option key={t.author}>{t.author}</option>)}
-            </select>
-          )}
-          <button className="reader-tool ml-auto" aria-label="Close tafsir" onClick={() => setShowTafsir(false)}><X size={17}/></button>
-        </div>
-        {loadingTafsir ? <p role="status" className="text-sm">Loading commentary…</p>
-          : tafsirData?.tafsirs?.length ? (
-            <div className="max-h-[48dvh] overflow-y-auto overscroll-contain pr-2 leading-relaxed" tabIndex={0}>
-              <TafsirContent content={tafsirData.tafsirs.find((t: {author:string}) => t.author === selectedAuthor)?.content || ''}/>
-            </div>
-          ) : <p className="text-sm">Commentary unavailable. <button className="text-primary font-medium" onClick={fetchTafsir}>Try again</button></p>}
-      </section>
-    )}
+    {studyBar}
   </>;
 
   const hasSajdah = !!ayah.sajdah || (surahNumber === 32 && ayahNumber === 15);
@@ -476,7 +443,7 @@ export default function AyahCard({
       {toolsHeader ? <>
         <div className="flex flex-wrap gap-x-2 items-center justify-between">
           {toolsHeader}
-          {actionButtons}
+          {readingActions}
         </div>
         {studyContent}
       </> : <>
@@ -495,7 +462,7 @@ export default function AyahCard({
             <text x="18" y="21.5" textAnchor="middle" fontSize="11" fontWeight="bold" fill="currentColor" className="font-serif">ع</text>
             <text x="18" y="29.5" textAnchor="middle" fontSize="7" fontWeight="extrabold" fill="currentColor" className="font-sans">{(ayah.ruku)}</text>
           </svg>
-          <span className="absolute -right-12 top-1/2 -translate-y-1/2 text-[9px] font-bold tracking-wider text-accent bg-[#FAF8F5]/95 dark:bg-[#12161A]/95 border border-border/20 px-2 py-0.5 rounded-md opacity-0 group-hover/ruku:opacity-100 transition-opacity font-sans whitespace-nowrap shadow-sm">Ruku' {ayah.ruku}</span>
+          <span className="absolute -right-12 top-1/2 -translate-y-1/2 text-[9px] font-bold tracking-wider text-accent bg-[#FAF8F5]/95 dark:bg-[#12161A]/95 border border-border/20 px-2 py-0.5 rounded-md opacity-0 group-hover/ruku:opacity-100 transition-opacity font-sans whitespace-nowrap shadow-sm">Ruku’ {ayah.ruku}</span>
         </div>
       )}
 
@@ -517,7 +484,7 @@ export default function AyahCard({
           <div className="flex-1 border-t border-double border-accent/25 dark:border-accent/20" />
           <div className="mx-6 relative z-10 px-5 py-2 border-2 border-double border-accent/35 dark:border-accent/25 rounded-2xl bg-[#FAF8F5] dark:bg-[#12161A] text-xs font-bold text-accent font-sans flex items-center gap-2 shadow-sm">
             <span className="text-accent/60 text-sm">۩</span>
-            <span className="tracking-widest uppercase">Section (Ruku' {ayah.ruku - 1} → {ayah.ruku})</span>
+            <span className="tracking-widest uppercase">Section (Ruku’ {ayah.ruku - 1} → {ayah.ruku})</span>
             <span className="text-accent/60 text-sm">۩</span>
           </div>
           <div className="flex-1 border-t border-double border-accent/25 dark:border-accent/20" />
@@ -530,7 +497,7 @@ export default function AyahCard({
           <div className="flex-1 border-t border-dashed border-accent/20 dark:border-accent/15" />
           <div className="mx-6 relative z-10 px-5 py-1.5 border border-accent/25 dark:border-accent/20 rounded-2xl bg-[#FAF8F5] dark:bg-[#12161A] text-xs font-bold text-accent font-sans flex items-center gap-1.5">
             <span className="text-accent/50">✥</span>
-            <span className="tracking-wider uppercase">Ruku' {ayah.ruku} Start</span>
+            <span className="tracking-wider uppercase">Ruku’ {ayah.ruku} Start</span>
             <span className="text-accent/50">✥</span>
           </div>
           <div className="flex-1 border-t border-dashed border-accent/20 dark:border-accent/15" />
@@ -664,11 +631,10 @@ export default function AyahCard({
       <div
         id={`ayah-${surahNumber}-${ayahNumber}`}
         data-ayah={ayahNumber}
-        className={`relative group rounded-2xl transition-all duration-300 ${
-          isMobile ? 'cursor-default' : 'cursor-pointer'
-        } ${
+        ref={card}
+        className={`relative group rounded-2xl transition-colors duration-200 ${
           borderless
-            ? 'border border-border bg-card p-4 sm:px-7 sm:py-6 shadow-[0_2px_4px_rgb(24_50_39/0.025)]'
+            ? 'border border-border bg-card px-4 py-3 sm:px-7 sm:py-4 shadow-[0_2px_4px_rgb(24_50_39/0.025)]'
             : 'ayah-card-surface p-4 sm:p-5 lg:p-7'
         } ${
           isMemorization ? `border-l-4 ${highlightClass}` : ''
@@ -690,19 +656,13 @@ export default function AyahCard({
             : ''
         }`}
         style={borderless ? {} : { paddingLeft: `${padding}px`, paddingRight: `${padding}px`, paddingTop: '1.5rem', paddingBottom: '1.5rem' }}
-        onClick={e => { if (!isMobile && !window.getSelection()?.toString() && !(e.target as Element).closest('button, a, [role=button], [role=dialog], input, select, textarea')) onAyahClick(ayahNumber) }}
       >
-        {borderless && (
-          <>
-            <div className="absolute inset-0 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-500 bg-gradient-to-br from-accent/[0.03] via-accent/[0.005] to-transparent dark:from-accent/[0.05] dark:via-accent/[0.01] to-transparent z-0" />
-          </>
-        )}
-
-        <div className="relative z-10 w-full">
+        <div className="ayah-controls relative z-10 w-full">
           {/* Header row: badge and actions */}
-          <div className="ayah-controls flex flex-wrap items-center justify-between gap-y-1 mb-3">
+          <div className="flex flex-wrap items-center justify-between gap-y-1 mb-2">
             <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-              <button type="button" className="flex items-center space-x-2 rounded-md hover:bg-secondary"
+              <button type="button" className="flex items-center min-h-11 pr-2 gap-1.5 rounded-lg hover:bg-secondary aria-pressed:bg-secondary"
+                title={isSelected ? 'Deselect this ayah' : 'Select for review'}
                 aria-label={`Select ayah ${surahNumber}:${ayahNumber} for review`} aria-pressed={isSelected}
                 onClick={e => {e.stopPropagation(); onAyahClick(ayahNumber)}}>
                 {borderless ? (
@@ -769,7 +729,7 @@ export default function AyahCard({
               )}
             </div>
             
-            {actionButtons}
+            {readingActions}
           </div>
 
           {studyContent}
@@ -779,11 +739,13 @@ export default function AyahCard({
       </>}
 
       {showReviewRatingDropdown && reviewItem && (
-        <ReviewRatingDialog item={reviewItem}
+        <ReviewRatingDialog item={reviewItem} items={memorizationItems}
           onClose={() => setShowReviewRatingDropdown(false)}
-          onSubmit={rating => onReviewComplete?.({ ...reviewItem, rating })}
+          onSubmit={updated => onReviewComplete?.(updated)}
         />
       )}
+      {showTafsir && <TafsirContent surah={surahNumber} ayah={ayahNumber} text={ayah.text}
+        translation={readerTranslation} onClose={() => setShowTafsir(false)}/>}
       {/* Tajweed Breakdown Modal */}
       {showTajweedBreakdown && (
         <TajweedBreakdownModal

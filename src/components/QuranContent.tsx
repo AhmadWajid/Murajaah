@@ -1177,7 +1177,7 @@ export default function QuranContent(props: QuranContentProps) {
 
         {/* Selected Ayahs — slim pill toolbar, non-intrusive */}
         {selectedAyahs.size > 0 && (
-          <div className="fixed bottom-6 right-4 md:right-6 z-40 flex items-center gap-1.5 bg-card border border-border rounded-full shadow-lg px-1 py-1 animate-fade-in-up">
+          <div className="fixed bottom-[calc(1.5rem+var(--selection-offset,0px))] right-4 md:right-6 z-40 flex items-center gap-1.5 bg-card border border-border rounded-full shadow-lg px-1 py-1 animate-fade-in-up">
             {/* Count badge — click to see details */}
             <button
               onClick={() => setShowSelectedAyahsModal(true)}

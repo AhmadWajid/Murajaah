@@ -18,21 +18,38 @@ import { DateTime } from 'luxon';
 
 export type AlgorithmType = 'adaptive' | 'classic' | 'hifz';
 
+export const REVIEW_PACES = {
+  steady: { label: 'Steady', maxDays: 30 },
+  frequent: { label: 'Frequent', maxDays: 14 },
+  intensive: { label: 'Intensive', maxDays: 7 },
+} as const;
+export type ReviewPace = keyof typeof REVIEW_PACES;
+
 export interface ReviewSettings {
   algorithm: AlgorithmType;
+  pace?: ReviewPace;
+  dailyAyahs?: number;
 }
 
-export const DEFAULT_SETTINGS: ReviewSettings = {
-  algorithm: 'adaptive',
+export const DEFAULT_SETTINGS: Required<ReviewSettings> = {
+  algorithm: 'adaptive', pace: 'steady', dailyAyahs: 30,
 };
 
+export function reviewPace(pace?: ReviewPace) {
+  return pace && Object.hasOwn(REVIEW_PACES, pace) ? REVIEW_PACES[pace] : REVIEW_PACES.steady;
+}
+
+export function dailyTarget(value?: number): number {
+  return value !== undefined && Number.isInteger(value) && value >= 1 && value <= 6236 ? value : DEFAULT_SETTINGS.dailyAyahs;
+}
+
 export const ALGORITHM_INFO: Record<AlgorithmType, { name: string; shortDesc: string; details: string; recommended?: boolean }> = {
-  adaptive: { name: 'Adaptive', shortDesc: 'FSRS-6 memory model', recommended: true,
-    details: 'Estimates stability and difficulty using FSRS-6 default parameters and a 90% model retention target. Easy means fluent unaided recall; Medium means successful but effortful recall; Hard means needed help or forgot. The target is a model estimate, not a Quran-specific guarantee. Intervals are capped at 365 days.' },
+  adaptive: { name: 'Adaptive', shortDesc: 'Adjusts to your recall', recommended: true,
+    details: 'Uses FSRS-6 to estimate memory strength. Easy can double your last gap. Medium grows more slowly and tops out around two thirds of your pace limit.' },
   classic: { name: 'Classic', shortDesc: 'Simple ease-based progression',
-    details: 'An SM-2-inspired three-rating scheduler, not exact SM-2. Successful spaced reviews grow intervals with ease. Hard returns to daily review. Early reviews use elapsed days to avoid awarding a full interval of growth.' },
+    details: 'Starts with a one-day gap. Later gaps grow according to your ratings and how much time has passed.' },
   hifz: { name: 'Traditional Hifz', shortDesc: 'Fixed revision ladder',
-    details: 'An app-specific ladder inspired by staged revision: 1, 2, 4, 7, 14, 30, 60, 90, 180 days. Easy advances one tier when due; Medium holds; Hard restarts daily review. This is not a universal traditional curriculum. Keep continuous recitation and teacher-led revision alongside scheduled passage reviews.' },
+    details: 'Steps through 1, 2, 4, 7, 14 and 30 days up to your pace limit. Easy moves up one step and Medium holds your place.' },
 };
 
 /* ─── FSRS-6 Default Parameters ─── */
@@ -263,7 +280,7 @@ function classicInterval(
     newInterval = 1;
   } else if (item.reviewCount === 0) {
     newInterval = 1;
-  } else if (item.reviewCount === 1) {
+  } else if (item.interval === 1) {
     newInterval = rating === 'easy' ? 3 : 2;
   } else {
     const ratingMultiplier = rating === 'easy' ? 1.3 : 1.0;
@@ -277,12 +294,11 @@ function classicInterval(
 
 /* ─── 3. Traditional Hifz: app-specific fixed ladder ─── */
 
-const HIFZ_SCHEDULE = [1, 2, 4, 7, 14, 30, 60, 90, 180];
+const HIFZ_SCHEDULE = [1, 2, 4, 7, 14, 30];
 
 function hifzInterval(
   item: MemorizationItem,
   rating: ReviewRating,
-  elapsedDays: number,
 ): { interval: number; easeFactor: number; stability?: number; difficulty?: number } {
   const currentTier = Math.max(0, HIFZ_SCHEDULE.findLastIndex(days => days <= item.interval));
 
@@ -292,15 +308,12 @@ function hifzInterval(
   } else if (rating === 'medium') {
     nextTier = currentTier;
   } else {
-    // Hard now means unaided recall failed. A 180→90 day retreat would be unsafe
-    // as a recovery schedule; restart the existing ladder at daily revision.
     nextTier = 0;
   }
 
   let newInterval = HIFZ_SCHEDULE[nextTier];
 
   if (item.reviewCount === 0) newInterval = 1;
-  if (rating !== 'hard' && elapsedDays < item.interval && item.reviewCount > 0) newInterval = item.interval;
   return { interval: newInterval, easeFactor: item.easeFactor, stability: undefined, difficulty: undefined };
 }
 
@@ -342,6 +355,50 @@ export function schedulingPhase(item: MemorizationItem, algorithm: AlgorithmType
     ? 'Transition' : algorithm === 'adaptive' ? 'Adaptive' : 'Normal';
 }
 
+export function passageSize(item: MemorizationItem): number {
+  return item.ayahEnd - item.ayahStart + 1;
+}
+
+// Prefer the least loaded date in the last fifth of a longer gap (at most
+// three days earlier). Keep ties as late as possible and never delay a review.
+function balanceInterval(item: MemorizationItem, interval: number, today: string, zone: string,
+  target: number, items: readonly MemorizationItem[]): number {
+  if (interval < 5 || !items.length) return interval;
+  const load = new Map<string, number>();
+  for (const other of items) {
+    if (other.id === item.id) continue;
+    const date = other.nextReview?.includes('T')
+      ? DateTime.fromISO(other.nextReview, { zone }).toISODate() : other.nextReview;
+    if (date) load.set(date, (load.get(date) ?? 0) + passageSize(other));
+  }
+  const scheduled = (days: number) => load.get(addDaysInUserTimeZone(today, days, zone)) ?? 0;
+  let best = interval;
+  let lowest = scheduled(interval);
+  if (lowest + passageSize(item) <= target) return interval;
+  const earliest = interval - Math.min(3, Math.floor(interval / 5));
+  for (let days = interval - 1; days >= earliest && lowest > 0; days--) {
+    const weight = scheduled(days);
+    if (weight + passageSize(item) <= target) return days;
+    if (weight < lowest) {
+      best = days;
+      lowest = weight;
+    }
+  }
+  return best;
+}
+
+// Offer a correction for old long gaps. A read never changes saved dates or history.
+export function earlierReview(item: MemorizationItem, settings: ReviewSettings, today: string,
+  zone = getUserTimeZone()): MemorizationItem | undefined {
+  const interval = reviewPace(settings.pace).maxDays;
+  if (item.interval <= interval || !item.lastReviewed || !item.reviewCount) return;
+  const date = addDaysInUserTimeZone(item.lastReviewed, interval, zone);
+  if (!date || item.nextReview <= date || item.nextReview <= today) return;
+  return { ...item, interval, nextReview: date < today ? today : date };
+}
+
+const LEARNING_GAPS = [1, 1, 2, 3, 5];
+
 /** Canonical scheduler. Supplying reviewDate and zone makes it deterministic and storage-free. */
 export function calculateReviewInterval(
   input: MemorizationItem,
@@ -349,65 +406,85 @@ export function calculateReviewInterval(
   settings: ReviewSettings,
   userTimeZone?: string,
   reviewDate?: string,
+  items: readonly MemorizationItem[] = [],
 ): MemorizationItem {
   const tz = userTimeZone || getUserTimeZone();
   const today = reviewDay(reviewDate ?? getTodayInUserTimeZone(tz), tz);
   if (!['easy', 'medium', 'hard'].includes(rating)) throw new RangeError('Invalid review rating');
   const item = normalizeSchedulingItem(input);
-  if (reviewDate && item.lastReviewed && DateTime.fromISO(item.lastReviewed, { zone: tz }).isValid && reviewDay(item.lastReviewed, tz) > today) {
+  const lastDay = item.lastReviewed && DateTime.fromISO(item.lastReviewed, { zone: tz }).toISODate();
+  if (reviewDate && lastDay && lastDay > today) {
     throw new RangeError('Review date precedes last review');
   }
-  const hasLastReview = !!item.lastReviewed && DateTime.fromISO(item.lastReviewed, { zone: tz }).isValid;
-  // Legacy records with a count but no valid date are treated as due, not same-day practice.
-  const elapsed = hasLastReview ? elapsedReviewDays(item.lastReviewed, today, tz) : item.interval;
+
+  // Use the last interval as evidence of elapsed time when the anchor is missing.
+  const elapsed = lastDay ? elapsedReviewDays(item.lastReviewed, today, tz) : item.interval;
   const beginner = !!item.isBeginner;
-  const algorithm = Object.hasOwn(SCHEDULERS, settings.algorithm) ? settings.algorithm : 'adaptive';
-  const result = SCHEDULERS[algorithm].apply(item, rating, elapsed);
-  let interval = Math.round(finite(result.interval, 1, 1, MAX_INTERVAL));
-  // Daily recitation policy: repeated clicks/practice on one date are not independent
-  // long-term recall evidence. Keep memory/schedule on success; still process failures.
-  const sameDaySuccess = hasLastReview && item.reviewCount > 0 && elapsed === 0 && rating !== 'hard';
-  if (sameDaySuccess) {
-    interval = item.interval;
-    result.easeFactor = item.easeFactor;
-    result.stability = algorithm === 'adaptive' ? item.stability : undefined;
-    result.difficulty = algorithm === 'adaptive' ? item.difficulty : undefined;
+  const algorithm = typeof settings.algorithm === 'string' && Object.hasOwn(SCHEDULERS, settings.algorithm) ? settings.algorithm : 'adaptive';
+  const maxDays = reviewPace(settings.pace).maxDays;
+  const due = DateTime.fromISO(item.nextReview, { zone: tz }).toISODate();
+  const progress = adaptiveTransitionProgress(item);
+  const offset = item.beginnerStartedAtReview ?? item.reviewCount;
+
+  const sameDay = !!lastDay && elapsed === 0;
+  const early = due !== null && due > today;
+  // Once the passage is back on daily revision, retries on that date
+  // should not repeatedly compound the same lapse. Still reset learning streaks.
+  const alreadyDaily = sameDay && item.interval === 1 && progress === undefined &&
+    (!beginner || offset === item.reviewCount);
+  // A successful rehearsal before the scheduled test is practice. Keep the
+  // original elapsed-time anchor and count the action without advancing phases.
+  if (item.reviewCount > 0 && (sameDay || early) && (rating !== 'hard' || alreadyDaily)) {
+    const learningLimit = LEARNING_GAPS[Math.max(0, Math.min(4, item.reviewCount - offset - 1))];
+    const interval = Math.min(item.interval, maxDays, beginner ? learningLimit : maxDays);
+    const anchor = lastDay && lastDay < today ? lastDay : today;
+    const limit = addDaysInUserTimeZone(anchor, interval, tz);
+    const latest = limit > today ? limit : addDaysInUserTimeZone(today, 1, tz);
+    const nextReview = early && due < latest ? due : latest;
+    return {
+      ...item, interval, nextReview, reviewCount: item.reviewCount + 1,
+      beginnerStartedAtReview: beginner || progress !== undefined ? offset + 1 : undefined,
+      completedToday: today, individualRatings: undefined,
+    };
   }
-  let startedAt = item.beginnerStartedAtReview ?? item.reviewCount;
-  if (beginner && (rating === 'hard' || sameDaySuccess)) startedAt = rating === 'hard' ? item.reviewCount + 1 : startedAt + 1;
-  const successes = item.reviewCount + 1 - startedAt;
-  let stillBeginner = beginner && successes < 5;
-  if (beginner) interval = Math.min(interval, [1, 1, 2, 3, 5][Math.min(4, Math.max(0, successes - 1))]);
+
+  const result = SCHEDULERS[algorithm].apply(item, rating, elapsed);
+  let interval = Math.min(maxDays, Math.round(finite(result.interval, 1, 1, MAX_INTERVAL)));
+  const failed = rating === 'hard';
+  const transitioning = algorithm === 'adaptive' && progress !== undefined;
+  const learning = beginner || (transitioning && failed);
+  const successes = failed ? 0 : item.reviewCount + 1 - offset;
+  const stillBeginner = learning && successes < LEARNING_GAPS.length;
   let keepOffset = stillBeginner || (beginner && algorithm === 'adaptive');
-  const progress = algorithm === 'adaptive' ? adaptiveTransitionProgress(item) : undefined;
-  // A temporary scheduling policy, NOT an FSRS memory equation. Grow the limit
-  // only after successful due reviews; release when the memory model fits it.
-  // Easy starts at 2x, Medium at 1.5x; each due success relaxes it by 0.5x.
-  // This avoids both an abrupt fixed-step exit and a permanent mature-card cap.
-  const earlyTransitionSuccess = progress !== undefined && rating !== 'hard' && elapsed < item.interval;
-  if (progress !== undefined) {
-    keepOffset = true;
-    if (rating === 'hard') {
-      interval = 1;
-      stillBeginner = true;
-      startedAt = item.reviewCount + 1;
-    } else if (sameDaySuccess || earlyTransitionSuccess) {
-      startedAt += 1; // Extra practice must not advance the transition.
-      interval = Math.min(interval, item.interval);
-    } else {
-      const ceiling = Math.max(1, Math.round(item.interval * ((rating === 'easy' ? 2 : 1.5) + progress * 0.5)));
-      keepOffset = interval > ceiling;
-      interval = Math.min(interval, ceiling);
-    }
+
+  // Policy limits apply to scheduled dates only. Keep the model's memory
+  // estimates intact, including when a mature passage needs relearning.
+  if (failed) {
+    interval = 1;
+  } else if (learning) {
+    interval = Math.min(interval, LEARNING_GAPS[Math.min(4, successes - 1)]);
+  } else if (algorithm === 'adaptive') {
+    const easy = rating === 'easy';
+    const confident = (item.memorizationAge ?? 0) >= 60;
+    const initial = (confident ? 2 : 1) + (easy ? 1 : 0);
+    const growth = Math.round(Math.min(item.interval, Math.max(1, elapsed)) * (easy ? 2 : 1.5));
+    const limit = item.reviewCount === 0 ? initial : growth;
+    if (!easy) interval = Math.min(interval, Math.round(maxDays * 2 / 3));
+    keepOffset = transitioning && interval > limit;
+    interval = Math.min(interval, limit);
+  }
+  // Hifz uses the stored gap as its ladder position. A shortened date would
+  // otherwise drop a passage down a tier and could block advancement forever.
+  if (!learning && algorithm !== 'hifz') {
+    interval = balanceInterval(item, interval, today, tz, dailyTarget(settings.dailyAyahs), items);
   }
   return {
     ...item, ...result, interval,
-    nextReview: (sameDaySuccess || earlyTransitionSuccess) && interval === item.interval && DateTime.fromISO(item.nextReview, { zone: tz }).isValid && reviewDay(item.nextReview, tz) > today
-      ? reviewDay(item.nextReview, tz) : addDaysInUserTimeZone(today, interval, tz),
+    nextReview: addDaysInUserTimeZone(today, interval, tz),
     stability: result.stability == null ? undefined : finite(result.stability, 1, 0.01, 36500),
     difficulty: result.difficulty == null ? undefined : finite(result.difficulty, 5, 1, 10),
     reviewCount: item.reviewCount + 1, lastReviewed: today, completedToday: today,
-    isBeginner: stillBeginner, beginnerStartedAtReview: keepOffset ? startedAt : undefined,
+    isBeginner: stillBeginner, beginnerStartedAtReview: keepOffset ? (failed ? item.reviewCount + 1 : offset) : undefined,
     individualRatings: undefined,
   };
 }
@@ -418,14 +495,14 @@ export function previewIntervals(
   item: MemorizationItem,
   settings: ReviewSettings,
   userTimeZone?: string,
+  items: readonly MemorizationItem[] = [],
 ): { easy: number; medium: number; hard: number } {
   const tz = userTimeZone || getUserTimeZone();
 
-  const easy = calculateReviewInterval(item, 'easy', settings, tz).interval;
-  const medium = calculateReviewInterval(item, 'medium', settings, tz).interval;
-  const hard = calculateReviewInterval(item, 'hard', settings, tz).interval;
-
-  return { easy, medium, hard };
+  const today = getTodayInUserTimeZone(tz);
+  const days = (rating: ReviewRating) => elapsedReviewDays(today,
+    calculateReviewInterval(item, rating, settings, tz, undefined, items).nextReview, tz);
+  return { easy: days('easy'), medium: days('medium'), hard: days('hard') };
 }
 
 /* ─── Settings storage (localStorage) ─── */
@@ -440,7 +517,9 @@ export function getReviewSettings(): ReviewSettings {
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw);
     return {
-      algorithm: parsed && Object.hasOwn(SCHEDULERS, parsed.algorithm) ? parsed.algorithm : DEFAULT_SETTINGS.algorithm,
+      algorithm: typeof parsed?.algorithm === 'string' && Object.hasOwn(SCHEDULERS, parsed.algorithm) ? parsed.algorithm : DEFAULT_SETTINGS.algorithm,
+      pace: typeof parsed?.pace === 'string' && Object.hasOwn(REVIEW_PACES, parsed.pace) ? parsed.pace : DEFAULT_SETTINGS.pace,
+      dailyAyahs: dailyTarget(parsed?.dailyAyahs),
     };
   } catch {
     return DEFAULT_SETTINGS;

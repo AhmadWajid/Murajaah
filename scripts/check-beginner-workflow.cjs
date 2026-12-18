@@ -22,7 +22,7 @@ function ratingFor(name, index) {
  if (['forgotten', 'matureLapse', 'repeatedMedium'].includes(name)) return 'medium';
  return ['medium', 'easy'][index % 2];
 }
-function run(name, firstDay = 0, count = 18) {
+function run(name, firstDay = 0, count = 32) {
  let date = DateTime.fromISO(start, {zone}).plus({days:firstDay}).toISODate();
  let events = [];
  let rows = [];

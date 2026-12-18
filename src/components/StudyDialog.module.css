@@ -1,0 +1,123 @@
+.sheet[data-slot] {
+  width: min(1100px, 94vw);
+  max-width: none;
+  height: min(790px, 88dvh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  gap: 0;
+  background: var(--card);
+  border-radius: 22px;
+}
+.sheet :is(button,select,summary,[tabindex="0"]):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px }
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px 10px 26px;
+  border-bottom: 1px solid var(--border);
+}
+.split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 42% minmax(0,1fr);
+  grid-template-rows: minmax(0,1fr);
+}
+.context, .article, .words, .rules {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.context, .words {
+  background: color-mix(in srgb, var(--secondary) 42%, var(--card));
+  border-right: 1px solid var(--border);
+  padding: 26px;
+}
+.context p[lang=ar] { font-size: 28px; line-height: 2.1 }
+.context button {
+  display: none;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--primary);
+  cursor: pointer;
+}
+.context button svg { transition: transform 150ms }
+.context button[aria-expanded=true] svg { transform: rotate(180deg) }
+.contextText { padding-top: 4px }
+.translation { margin-top: 18px; font-size: 15px; line-height: 1.75; color: var(--muted-foreground) }
+.detail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.source {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 28px;
+  font-size: 14px;
+  color: var(--muted-foreground);
+  border-bottom: 1px solid var(--border);
+}
+.source select {
+  padding: 0 10px;
+  min-width: 0;
+  height: 42px;
+  background: var(--muted);
+  border-radius: 10px;
+  color: var(--foreground);
+  font-weight: 550;
+  cursor: pointer;
+}
+.article { padding: 24px 30px 36px; line-height: 1.8; overflow-wrap: anywhere }
+.article > * + * { margin-top: 1em }
+.article :is(h3,h4) { font-size: 19px; font-weight: 650; line-height: 1.45; text-wrap: pretty }
+.article p[lang=ar] { font-size: 25px; line-height: 2; color: var(--primary) }
+.article a { text-decoration: underline; color: var(--primary) }
+.words { display: flex; flex-direction: column; padding: 16px 20px }
+.rules { padding: 0 24px; flex: 1 }
+@media(max-width: 819px) {
+  .sheet[data-slot] {
+    width: 100%;
+    top: auto;
+    bottom: 0;
+    translate: -50% 0;
+    height: min(92dvh, 860px);
+    border-radius: 22px 22px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation: rise 180ms ease-out;
+  }
+  .heading { padding: 6px 8px 6px 18px }
+  .split { display: flex; flex-direction: column }
+  .detail { flex: 1 }
+  .context, .words { border-right: none; border-bottom: 1px solid var(--border) }
+  .context { padding: 0 18px; max-height: 36dvh; flex-shrink: 0 }
+  .context button[aria-expanded=false] + .contextText { display: none }
+  .context button {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    position: sticky;
+    top: 0;
+    background: color-mix(in srgb, var(--secondary) 42%, var(--card));
+  }
+  .contextText { padding-bottom: 18px }
+  .context p[lang=ar] { font-size: 24px }
+  .source { padding: 8px 18px; justify-content: space-between }
+  .source select { max-width: 70% }
+  .article { padding: 18px 20px 32px }
+  .words { max-height: 27dvh; padding: 6px 14px; flex-shrink: 0 }
+  .rules { padding-inline: 18px }
+}
+@keyframes rise { from { transform: translateY(36px); opacity: .5 } }
+@media(max-height: 480px) {
+  .sheet[data-slot] { height: 100dvh; border-radius: 0 }
+  .heading { padding-block: 0 }
+}

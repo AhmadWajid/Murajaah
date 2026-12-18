@@ -53,7 +53,10 @@ export default function ContinuousReader(props: QuranContentProps) {
   useEffect(() => {
     if (!expanded) return
     function escape(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('[role="dialog"]')) close()
+      if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('[role="dialog"]')) {
+        e.preventDefault()
+        close()
+      }
     }
     document.addEventListener('keydown', escape)
     return () => document.removeEventListener('keydown', escape)
@@ -216,7 +219,7 @@ export default function ContinuousReader(props: QuranContentProps) {
             revealOnChange.current = true
             onStudyChange(true)
           }}>
-          {practicing ? <><Check size={17}/>Done</> : <><BookOpen size={17}/>Study{expanded ? <ChevronDown size={15}/> : <ChevronUp size={15}/>}</>}
+          <BookOpen size={17}/>Study{expanded ? <ChevronDown size={15}/> : <ChevronUp size={15}/>}
         </button>
       </div>
     </div>

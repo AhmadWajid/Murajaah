@@ -2,13 +2,13 @@
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Pause, Play, Flag } from 'lucide-react'
+import { ArrowLeft, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Pause, Play, Flag, AlignRight, GalleryHorizontal } from 'lucide-react'
 import { AyahMarker, PassageHeading } from './PassageText'
 import { getSurahName, formatAyahRange } from '@/lib/quran'
 import { getAllMemorizationItems, getMistakes, loadFontSettings, loadSelectedReciter, toggleMistake, updateMemorizationItem } from '@/lib/storageService'
 import { getReviewPassage } from '@/lib/readerPage'
 import { getTodayISODate } from '@/lib/utils'
-import { getDueItems, updateInterval, type MemorizationItem } from '@/lib/spacedRepetition'
+import { getDueItems, type MemorizationItem } from '@/lib/spacedRepetition'
 import { resolveReciterId } from '@/lib/recitations'
 import type { Verse } from '@/lib/recitationControls'
 import styles from './ReviewSession.module.css'
@@ -29,8 +29,8 @@ async function loadSession(id: string) {
   ])
   if (!review) return null
   const {items, item, verses} = review
-  const next = getDueItems(items).find(entry => entry.id !== id && entry.completedToday !== getTodayISODate())
-  return {item, next, verses, mistakes, fontSize: fonts.arabicFontSize || 32, reciterId: resolveReciterId(reciter)}
+  const next = getDueItems(items).sort((a,b) => a.nextReview.localeCompare(b.nextReview)).find(entry => entry.id !== id && entry.completedToday !== getTodayISODate())
+  return {item, items, next, verses, mistakes, fontSize: fonts.arabicFontSize || 32, reciterId: resolveReciterId(reciter)}
 }
 
 type Session = NonNullable<Awaited<ReturnType<typeof loadSession>>>
@@ -60,7 +60,7 @@ export default function ReviewSession({id}: {id: string}) {
   </main>
 }
 
-function Passage({item, next, verses, mistakes: initialMistakes, fontSize, reciterId}: Session) {
+function Passage({item, items, next, verses, mistakes: initialMistakes, fontSize, reciterId}: Session) {
   const { surah, ayahStart, ayahEnd } = item
   const [active, setActive] = useState(ayahStart)
   const [hidden, setHidden] = useState(false)
@@ -74,60 +74,51 @@ function Passage({item, next, verses, mistakes: initialMistakes, fontSize, recit
   const [paused, setPaused] = useState(false)
   const list = useRef<HTMLDivElement>(null)
   const lines = useRef<HTMLDivElement>(null)
-  const manual = useRef(false)
+  const [full, setFull] = useState(() => verses.length > 1 && localStorage.getItem('review-layout') === 'full')
+  function changeLayout(showFull: boolean) {
+    setFull(showFull)
+    localStorage.setItem('review-layout', showFull ? 'full' : 'single')
+  }
+  const swipe = useRef<{x: number; y: number} | null>(null)
   const marked = !!mistakes[surah+':'+active]
-  const playing = track?.ayah === active && !paused
   const position = active - ayahStart
   const last = active === ayahEnd
 
-  // Leave visible lines in place. Only move the passage when the target needs room.
-  function locate(ayah: number) {
+  function locate() {
     const viewport = list.current
-    const line = lines.current?.children[ayah - ayahStart]
-    if (!viewport || !line) return
-    manual.current = false
-    const rect = line.getBoundingClientRect()
-    const frame = viewport.getBoundingClientRect()
-    if (rect.top >= frame.top && rect.bottom <= frame.bottom) {
-      viewport.scrollTo({top:viewport.scrollTop, behavior:'instant'})
+    if (!viewport) return
+    if (!full) {
+      viewport.scrollTop = 0
       return
     }
-    const margin = Math.max(0, Math.min(frame.height * 0.2, (frame.height - rect.height) / 2))
-    viewport.scrollBy({top:rect.top-frame.top-margin, behavior:
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches || Math.abs(rect.top-frame.top) > frame.height * 1.5
+    const line = lines.current?.children[position]
+    if (!line) return
+    const rect = line.getBoundingClientRect()
+    const frame = viewport.getBoundingClientRect()
+    if (rect.top >= frame.top && rect.bottom <= frame.bottom) return
+    const margin = Math.max(0, Math.min(24, (frame.height - rect.height) / 2))
+    const distance = rect.height > frame.height || rect.top < frame.top
+      ? rect.top - frame.top - margin : rect.bottom - frame.bottom + margin
+    viewport.scrollBy({top:distance, behavior:
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches || Math.abs(distance) > frame.height
         ? 'instant' : 'smooth'})
   }
+
+  // The selection only changes on explicit navigation or recitation, never while scrolling.
+  useLayoutEffect(locate, [full, position])
 
   function move(ayah: number) {
     if (ayah < ayahStart || ayah > ayahEnd) return
     setActive(ayah)
     setRevealed(undefined)
     if (track && track.ayah !== ayah) setTrack(null)
-    locate(ayah)
   }
 
   function follow(verse: Verse) {
+    if (verse.ayah !== active) setRevealed(undefined)
     setActive(verse.ayah)
-    setRevealed(undefined)
     setTrack(verse)
     setPaused(false)
-  }
-
-  useLayoutEffect(() => {
-    if (track) locate(track.ayah)
-  }, [track, ayahStart])
-
-  function followScroll() {
-    const viewport = list.current
-    if (!manual.current || !viewport) return
-    const {scrollTop, scrollHeight, clientHeight} = viewport
-    const y = viewport.getBoundingClientRect().top + clientHeight * 0.3
-    const index = Array.from(lines.current?.children ?? []).findIndex(line => line.getBoundingClientRect().bottom > y)
-    const ayah = scrollTop <= 1 ? ayahStart : scrollTop + clientHeight >= scrollHeight-1 ? ayahEnd : ayahStart + index
-    if (index >= 0 && active !== ayah) {
-      setActive(ayah)
-      setRevealed(undefined)
-    }
   }
 
   useEffect(() => {
@@ -138,7 +129,7 @@ function Passage({item, next, verses, mistakes: initialMistakes, fontSize, recit
         e.preventDefault()
         const target = active + (e.key === 'ArrowLeft' ? -1 : 1)
         move(target)
-        if (list.current?.contains(document.activeElement)) {
+        if (full && list.current?.contains(document.activeElement)) {
           const line = lines.current?.children[target-ayahStart]
           if (line instanceof HTMLElement) line.focus({preventScroll:true})
         }
@@ -163,7 +154,7 @@ function Passage({item, next, verses, mistakes: initialMistakes, fontSize, recit
 
   if (completed) return <main className="min-h-dvh grid place-content-center justify-items-center text-center gap-4 p-5">
     <span className="rounded-full bg-secondary text-primary size-14 grid place-items-center"><Check size={26}/></span>
-    <h1 className="font-semibold text-2xl">Review complete</h1>
+    <h1 className="font-semibold text-2xl">{item.nextReview > getTodayISODate() ? 'Practice complete' : 'Review complete'}</h1>
     <p className="text-muted-foreground">{formatAyahRange(surah, ayahStart, ayahEnd)} · Next review {new Date(completed.nextReview+'T12:00:00').toLocaleDateString(undefined, {month:'short', day:'numeric'})}</p>
     {next && <Button asChild size="xl" className="mt-3"><Link href={'/quran?review='+encodeURIComponent(next.id)} replace>
       Next · {formatAyahRange(next.surah, next.ayahStart, next.ayahEnd)}<ChevronRight/>
@@ -181,35 +172,37 @@ function Passage({item, next, verses, mistakes: initialMistakes, fontSize, recit
           <h1 className="truncate text-sm sm:text-base font-semibold">{getSurahName(surah)}</h1>
           <p className="text-xs text-muted-foreground">{ayahStart === ayahEnd ? 'Ayah '+ayahStart : `Ayahs ${ayahStart}–${ayahEnd}`}</p>
         </div>
-        <button className={styles.tool} aria-label={playing ? 'Pause' : 'Listen'} title={playing ? 'Pause' : 'Listen'}
-          onClick={() => track?.ayah === active ? setPaused(!paused) : follow({surah, ayah:active})}>
-          {playing ? <Pause size={18}/> : <Play size={18}/>}<span>{playing ? 'Pause' : 'Listen'}</span>
-        </button>
-        <button className={styles.tool} aria-pressed={hidden} aria-label={hidden ? 'Show text' : 'Hide text'}
-          title={hidden ? 'Show text' : 'Hide text'} onClick={() => {setHidden(!hidden); setRevealed(undefined)}}>
-          {hidden ? <Eye size={18}/> : <EyeOff size={18}/>}<span>{hidden ? 'Show text' : 'Hide text'}</span>
-        </button>
+        {verses.length > 1 && <div role="group" aria-label="Review layout" className={styles.layout}>
+          <button aria-pressed={!full} onClick={() => changeLayout(false)}><GalleryHorizontal size={16}/>One ayah</button>
+          <button aria-pressed={full} onClick={() => changeLayout(true)}><AlignRight size={16}/>Full passage</button>
+        </div>}
         <Link className={styles.tool} href={`/quran?ayah=${surah}:${active}-${ayahEnd}`} title="Open in Quran" aria-label="Open in Quran">
           <BookOpen size={18}/><span>Reader</span>
         </Link>
-        <Button size="lg" className="ml-1 sm:ml-4 px-3" onClick={finish}>Finish</Button>
       </div>
-      <AudioPlayer track={track} bounds={item} reciterId={reciterId} paused={paused} setPaused={setPaused}
-        onChange={follow} onStop={() => setTrack(null)} onLocate={verse => {setActive(verse.ayah); locate(verse.ayah)}}/>
     </div>
 
-    <div ref={list} className={styles.sheet} aria-label="Passage" role="region"
-      onWheel={() => {manual.current = true}} onPointerDown={() => {manual.current = true}}
-      onKeyDown={() => {manual.current = true}} onScroll={followScroll}>
+    <div ref={list} className={styles.sheet} aria-label="Passage" role="region" data-full={full}
+      onTouchStart={event => {
+        const point = event.touches[0]
+        swipe.current = !full && event.touches.length === 1 ? {x:point.clientX, y:point.clientY} : null
+      }}
+      onTouchCancel={() => {swipe.current = null}}
+      onTouchEnd={event => {
+        const start = swipe.current
+        swipe.current = null
+        if (!start || window.getSelection()?.type === 'Range') return
+        const point = event.changedTouches[0]
+        const dx = point.clientX - start.x
+        if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(point.clientY - start.y)) move(active + (dx < 0 ? 1 : -1))
+      }}>
       <PassageHeading surah={surah}/>
-      <div ref={lines} dir="rtl" lang="ar" className={passage.text} style={{fontSize}}>
+      {full ? <div ref={lines} dir="rtl" lang="ar" className={passage.text} style={{fontSize}}>
         {verses.map(({ayah,text}) => {
           const covered = hidden && revealed !== ayah
           function select() {
-            manual.current = false
-            if (track && track.ayah !== ayah) setTrack(null)
-            setActive(ayah)
-            if (hidden) setRevealed(covered ? ayah : undefined)
+            move(ayah)
+            if (hidden && covered) setRevealed(ayah)
           }
           return <Fragment key={ayah}>
             <span role="button" tabIndex={ayah === active ? 0 : -1} aria-current={active === ayah ? 'step' : undefined}
@@ -222,41 +215,59 @@ function Passage({item, next, verses, mistakes: initialMistakes, fontSize, recit
             </span>{' '}
           </Fragment>
         })}
-      </div>
+      </div> : <div className={styles.focus} aria-live="polite" aria-atomic="true">
+        {hidden && revealed !== active ?
+          <button className={styles.reveal} onClick={() => setRevealed(active)}>
+            <Eye size={20}/> Reveal ayah {active}
+          </button> :
+          <p key={active} className={styles.verse} lang="ar" dir="rtl" style={{fontSize}}>
+            <span className="font-arabic">{verses[position].text}</span>{'\u2060'}
+            <AyahMarker ayah={active} marked={marked}/>
+          </p>}
+      </div>}
+      {full && !last && <div className="flex justify-center pb-8">
+        <Button variant="outline" size="xl" onClick={finish}><Check/>Finish review</Button>
+      </div>}
     </div>
 
+    <AudioPlayer track={track} bounds={item} reciterId={reciterId} paused={paused} setPaused={setPaused}
+      onChange={follow} onStop={() => setTrack(null)} onLocate={locate}/>
     <div className={styles.footer}>
       {markError && <p role="alert" className="text-sm text-destructive text-center">Couldn’t update the mistake. Try again.</p>}
-      {hidden && <p className="text-xs text-center text-muted-foreground py-2">Tap an ayah to reveal it</p>}
+      {full && hidden && <p className="text-xs text-center text-muted-foreground">Tap an ayah to reveal it</p>}
+      <div className={styles.actions}>
+        <button onClick={() => track ? setPaused(!paused) : follow({surah, ayah:active})}>
+          {track && !paused ? <><Pause size={17}/>Pause</> : <><Play size={17}/>Listen</>}
+        </button>
+        <button aria-pressed={hidden} onClick={() => {setHidden(!hidden); setRevealed(undefined)}}>
+          {hidden ? <><Eye size={17}/>End recall</> : <><EyeOff size={17}/>Hide text</>}
+        </button>
+        <button aria-pressed={marked} data-marked={marked}
+          aria-label={(marked ? 'Remove mistake at ayah ' : 'Mark mistake at ayah ')+active} disabled={marking} onClick={mark}>
+          <Flag size={17} fill={marked ? 'currentColor' : 'none'}/>{marked ? 'Marked' : 'Mistake'}
+        </button>
+      </div>
       <div className={styles.progress}>
         <div className="h-full bg-primary motion-safe:transition-[width]" style={{width:(position+1)/verses.length*100+'%'}}/>
       </div>
       <div className={styles.controls}>
-        <Button variant="ghost" size="xl" className="justify-self-start text-muted-foreground px-2" disabled={position === 0}
+        {verses.length > 1 && <Button variant="outline" size="xl" disabled={position === 0}
           aria-label="Previous ayah" onClick={() => move(active-1)}>
           <ChevronLeft/><span className={styles.previous}>Previous</span><span className={styles.shortPrevious}>Prev</span>
-        </Button>
-        <div className="flex items-center gap-1 sm:gap-2">
-          <label className="relative text-center rounded-lg px-2 py-1 hover:bg-muted focus-within:ring-2 focus-within:ring-primary">
-            <span className="flex items-center justify-center gap-1 text-sm font-semibold tabular-nums">Ayah {active}<ChevronDown size={14}/></span>
-            <span className="block text-xs text-muted-foreground tabular-nums" aria-live="polite">{position+1} of {verses.length}</span>
-            <select className="absolute inset-0 opacity-0 w-full cursor-pointer" aria-label="Jump to ayah" value={active} onChange={e => move(Number(e.target.value))}>
-              {verses.map(v => <option key={v.ayah} value={v.ayah}>Ayah {v.ayah}</option>)}
-            </select>
-          </label>
-          <span className="h-5 border-l"/>
-          <button className={styles.tool} aria-pressed={marked} title={marked ? 'Remove mistake' : 'Mark mistake'}
-            aria-label={(marked ? 'Remove mistake at ayah ' : 'Mark mistake at ayah ')+active} disabled={marking} onClick={mark}>
-            <Flag size={17} className={marked ? 'text-warning' : ''} fill={marked ? 'currentColor' : 'none'}/><span>{marked ? 'Marked' : 'Mistake'}</span>
-          </button>
-        </div>
-        <Button size="xl" variant="secondary" className="justify-self-end px-3 sm:px-5" onClick={() => last ? finish() : move(active+1)} aria-label={last ? 'Finish review' : 'Next ayah'}>
+        </Button>}
+        {verses.length > 1 && <label className="relative text-center rounded-lg px-2 py-1 hover:bg-muted focus-within:ring-2 focus-within:ring-primary">
+          <span className="flex items-center justify-center gap-1 text-sm font-semibold tabular-nums">Ayah {active}<ChevronDown size={14}/></span>
+          <span className="block text-xs text-muted-foreground tabular-nums" aria-live="polite">{position+1} of {verses.length}</span>
+          <select className="absolute inset-0 opacity-0 w-full cursor-pointer" aria-label="Jump to ayah" value={active} onChange={e => move(Number(e.target.value))}>
+            {verses.map(v => <option key={v.ayah} value={v.ayah}>Ayah {v.ayah}</option>)}
+          </select>
+        </label>}
+        <Button size="xl" onClick={() => last ? finish() : move(active+1)} aria-label={last ? 'Finish review' : 'Next ayah'}>
           {last ? <>Finish<Check/></> : <>Next<ChevronRight/></>}
         </Button>
       </div>
     </div>
-    {rating && <ReviewRatingDialog item={item} onClose={() => setRating(false)} onSubmit={async rating => {
-      const updated = updateInterval(item, rating)
+    {rating && <ReviewRatingDialog item={item} items={items} onClose={() => setRating(false)} onSubmit={async updated => {
       await updateMemorizationItem(updated)
       setCompleted(updated)
     }}/>}

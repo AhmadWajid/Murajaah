@@ -130,3 +130,22 @@ test('a delayed signed-out session check cannot undo a successful sign-in', asyn
   assert.equal(localStorage.getItem('mquran-sync-owner'), 'alice');
   assert.ok(client.getSyncStatus().lastSyncedAt);
 });
+
+test('a paced rating preserves its previewed date through sync and reload', async () => {
+  const env = setup();
+  const {calculateReviewInterval} = require('../src/lib/reviewAlgorithms.ts');
+  const client = env.loadClient();
+  client.setSyncUser('alice');
+  const preview = calculateReviewInterval(
+    {...passage, interval:40, lastReviewed:'2026-08-07', stability:75, difficulty:3},
+    'easy', {algorithm:'adaptive', pace:'frequent'}, 'UTC', passage.nextReview,
+  );
+  assert.equal(preview.nextReview, '2026-09-30');
+  await client.mutateSyncedData(() => local.addMemorizationItem(passage));
+  await client.mutateSyncedData(() => local.updateMemorizationItem(preview));
+  const reloaded = env.loadClient();
+  reloaded.setSyncUser('alice');
+  await reloaded.synchronizeData(true);
+  assert.equal(env.cloud().items.p.nextReview, preview.nextReview);
+  assert.deepEqual(local.getMemorizationItem('p'), JSON.parse(JSON.stringify(preview)));
+});

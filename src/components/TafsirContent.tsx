@@ -1,187 +1,73 @@
-'use client';
+'use client'
 
-import React from 'react';
-import ReactMarkdown from 'react-markdown';
+import { useEffect, useState } from 'react'
+import ReactMarkdown from 'react-markdown'
+import { ChevronDown } from 'lucide-react'
+import StudyDialog from './StudyDialog'
+import styles from './StudyDialog.module.css'
 
-interface TafsirContentProps {
-  content: string;
-}
+type Commentary = { author: string; content: string }
 
-export function TafsirContent({ content }: TafsirContentProps) {
-  // Function to detect Arabic text
-  const isArabic = (text: string) => {
-    return /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(text);
-  };
+export function TafsirContent({ surah, ayah, text, translation, onClose }: {
+  surah: number
+  ayah: number
+  text: string
+  translation: string
+  onClose: () => void
+}) {
+  const [attempt, retry] = useState(0)
+  const [result, setResult] = useState<Commentary[]>()
+  const [author, setAuthor] = useState('')
+  const [showVerse, setShowVerse] = useState(false)
+  const selected = result?.find(entry => entry.author === author) ?? result?.[0]
 
-  // Function to detect if text is a markdown header
-  const isMarkdownHeader = (text: string) => {
-    return /^#{1,6}\s/.test(text.trim());
-  };
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch(`https://quranapi.pages.dev/api/tafsir/${surah}_${ayah}.json`, {signal:controller.signal})
+      .then(response => {
+        if (!response.ok) throw new Error('Commentary unavailable')
+        return response.json()
+      })
+      .then((data: {tafsirs: Commentary[]}) => {
+        const entries = data.tafsirs.filter(entry => entry.author && entry.content?.trim())
+        if (!controller.signal.aborted) setResult(entries)
+      })
+      .catch(() => { if (!controller.signal.aborted) setResult([]) })
+    return () => controller.abort()
+  }, [surah, ayah, attempt])
 
-  // Function to format the content with Arabic text on the right
-  const formatContent = (text: string) => {
-    // Split content into paragraphs
-    const paragraphs = text.split('\n\n');
-    
-    return paragraphs.map((paragraph, index) => {
-      // Check if this is the first paragraph (title) - make it bold
-      const isTitle = index === 0;
-      
-      // Check if paragraph contains Arabic text
-      if (isArabic(paragraph)) {
-        // Extract Arabic verses and their translations
-        const arabicVerses = paragraph.match(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF\s]+/g);
-        const translations = paragraph.match(/\([^)]+\)/g);
-        
-        if (arabicVerses && translations && arabicVerses.length > 0) {
-          // Remove duplicate Arabic verses
-          const uniqueArabicVerses = [...new Set(arabicVerses.map(verse => verse.trim()))];
-          
-          return (
-            <div key={index} className="mb-3">
-              {/* Arabic verse and translation section */}
-              <div className="flex flex-col lg:flex-row gap-3 mb-2">
-                {/* English text on the left */}
-                <div className="flex-1">
-                  <div className="text-gray-700 dark:text-gray-300 leading-relaxed space-y-2">
-                    {translations.map((translation, transIndex) => (
-                      <div key={transIndex} className="flex items-start gap-2">
-                        <span className={`text-accent font-medium ${isTitle ? 'text-xl font-bold' : 'text-base'}`}>
-                          {translation}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                
-                {/* Arabic text on the right */}
-                <div className="flex-1">
-                  <div className="space-y-2">
-                    {uniqueArabicVerses.map((verse, verseIndex) => (
-                      <div key={verseIndex} className="text-right">
-                        <p 
-                          className={`leading-loose font-arabic text-accent-foreground ${isTitle ? 'text-2xl font-bold' : 'text-xl'}`}
-                          dir="rtl"
-                          style={{
-                            fontFamily: "'UthmanicHafs_V22', 'qpc-v2-fallback', 'Amiri', serif",
-                            lineHeight: '2.2',
-                            textAlign: 'right',
-                            wordBreak: 'keep-all',
-                            overflowWrap: 'break-word',
-                            hyphens: 'none',
-                            wordSpacing: '0.1em',
-                            fontWeight: isTitle ? '700' : '500',
-                          }}
-                        >
-                          {verse}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              
-              {/* Any remaining English text */}
-              {(() => {
-                let remainingText = paragraph;
-                uniqueArabicVerses.forEach(verse => {
-                  remainingText = remainingText.replace(verse, '');
-                });
-                translations?.forEach(translation => {
-                  remainingText = remainingText.replace(translation, '');
-                });
-                remainingText = remainingText.trim();
-                
-                if (remainingText) {
-                  return (
-                    <div className={`text-gray-700 dark:text-gray-300 leading-relaxed mb-2 ${isTitle ? 'font-bold text-lg' : ''}`}>
-                      <ReactMarkdown>
-                        {remainingText}
-                      </ReactMarkdown>
-                    </div>
-                  );
-                }
-                return null;
-              })()}
-            </div>
-          );
-        } else {
-          // Arabic text found but no translations - split into English and Arabic
-          const arabicText = paragraph.match(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF\s]+/g);
-          if (arabicText && arabicText.length > 0) {
-            // Remove duplicate Arabic text
-            const uniqueArabicText = [...new Set(arabicText.map(text => text.trim()))];
-            const englishText = paragraph.replace(arabicText.join(''), '').trim();
-            
-            return (
-              <div key={index} className="mb-3">
-                <div className="flex flex-col lg:flex-row gap-3 mb-2">
-                  {/* English text on the left */}
-                  <div className="flex-1">
-                    <div className={`text-gray-700 dark:text-gray-300 leading-relaxed ${isTitle ? 'font-bold text-lg' : ''}`}>
-                      <ReactMarkdown>
-                        {englishText}
-                      </ReactMarkdown>
-                    </div>
-                  </div>
-                  
-                  {/* Arabic text on the right */}
-                  <div className="flex-1">
-                    <div className="text-right">
-                      <p 
-                        className={`leading-loose font-arabic text-accent-foreground ${isTitle ? 'text-2xl font-bold' : 'text-xl'}`}
-                        dir="rtl"
-                        style={{
-                          fontFamily: "'UthmanicHafs_V22', 'qpc-v2-fallback', 'Amiri', serif",
-                          lineHeight: '2.2',
-                          textAlign: 'right',
-                          wordBreak: 'keep-all',
-                          overflowWrap: 'break-word',
-                          hyphens: 'none',
-                          wordSpacing: '0.1em',
-                          fontWeight: isTitle ? '700' : '500',
-                        }}
-                      >
-                        {uniqueArabicText.join(' ')}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          }
-        }
-      }
-      
-      // Regular English text - check if it's a markdown header
-      if (isMarkdownHeader(paragraph)) {
-        return (
-          <div key={index} className="mb-3">
-            <div className="text-gray-900 dark:text-white font-bold text-xl mb-2">
-              <ReactMarkdown>
-                {paragraph}
-              </ReactMarkdown>
-            </div>
-          </div>
-        );
-      }
-      
-      // Regular English text
-      return (
-        <div key={index} className="mb-3">
-          <div className={`text-gray-700 dark:text-gray-300 leading-relaxed ${isTitle ? 'font-bold text-lg' : ''}`}>
-            <ReactMarkdown>
-              {paragraph}
-            </ReactMarkdown>
-          </div>
+  return <StudyDialog title="Tafsir" surah={surah} ayah={ayah} onClose={onClose}>
+    <div className={styles.split}>
+      <div className={styles.context}>
+        <button aria-expanded={showVerse} onClick={() => setShowVerse(!showVerse)}>
+          {showVerse ? 'Hide ayah' : 'Read ayah '+surah+':'+ayah}<ChevronDown size={16}/>
+        </button>
+        <div className={styles.contextText}>
+          <p className="font-arabic" dir="rtl" lang="ar">{text}</p>
+          {translation && <p className={styles.translation}>{translation}</p>}
         </div>
-      );
-    });
-  };
-
-  return (
-    <div className="tafsir-content">
-      {formatContent(content)}
+      </div>
+      <div className={styles.detail}>
+        {!result ? <p className="p-6 text-sm" role="status">Loading commentary…</p>
+          : !selected ? <div className="p-6 text-sm" role="alert">Commentary unavailable.{' '}
+            <button className="text-primary font-medium underline" onClick={() => {setResult(undefined); retry(n => n+1)}}>Try again</button>
+          </div> : <>
+            <label className={styles.source}>Commentary
+              <select aria-label="Commentary source" value={selected.author} onChange={event => setAuthor(event.target.value)}>
+                {result.map(entry => <option key={entry.author}>{entry.author}</option>)}
+              </select>
+            </label>
+            <article className={styles.article} key={selected.author} tabIndex={0} aria-label={selected.author}>
+              {/* Keep mixed-script quotations in their original order, including repeated phrases. */}
+              <ReactMarkdown components={{
+                h1: ({children}) => <h3>{children}</h3>,
+                h2: ({children}) => <h3>{children}</h3>,
+                p: ({children}) => typeof children === 'string' && /\p{Script=Arabic}/u.test(children) && !/[A-Za-z]/.test(children)
+                  ? <p dir="rtl" lang="ar" className="font-arabic">{children}</p> : <p>{children}</p>,
+              }}>{selected.content.replaceAll('`', '\\`')}</ReactMarkdown>
+            </article>
+          </>}
+      </div>
     </div>
-  );
-} 
+  </StudyDialog>
+}

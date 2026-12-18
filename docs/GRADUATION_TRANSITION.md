@@ -1,3 +1,5 @@
+> Historical experiment. See [current review pacing](REVIEW_PACING.md) for the revised limits and workloads.
+
 # Beginner → Adaptive transition: implemented and verified
 
 The original daily Beginner layer remained at 1, 1, 2, 3, 5 days while FSRS stability accumulated behind it. Removing that cap exposed 101 days after all Easy, or 50 days after all Medium, on Day 12. This was a scheduling-policy discontinuity, not an error in the FSRS equations.

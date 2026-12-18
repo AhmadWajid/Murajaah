@@ -1,4 +1,4 @@
-import { Minus, Plus } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { getAyahCount, validateAyahRange } from '@/lib/quran'
 
 export default function AyahRangeFields({surah, start, end, onChange}: {
@@ -9,29 +9,34 @@ export default function AyahRangeFields({surah, start, end, onChange}: {
 }) {
   const max = getAyahCount(surah)
   const valid = validateAyahRange(surah, Number(start), Number(end))
+  const first = Number(start)
   return <div className="grid grid-cols-2 gap-x-3 gap-y-2">
     {['From ayah', 'To ayah'].map((label, index) => {
       const value = index ? end : start
-      const min = index ? Math.max(1, Number(start)) : 1
+      const min = index && first > 0 && first <= max ? first : 1
       function change(next: string) {
         if (index) onChange(start, next)
         else onChange(next, Number(next) > Number(end) && Number(next) <= max ? next : end)
       }
       return <div key={label}>
-        <span className="block text-sm font-medium mb-1.5">{label}</span>
-        <div className="flex border rounded-xl items-center focus-within:ring-2 focus-within:ring-primary/50">
-          {([-1,1] as const).map(step => <button key={step} type="button"
-            aria-label={(step === 1 ? 'Increase ' : 'Decrease ')+label.toLowerCase()}
-            className={'rounded-xl h-11 w-10 grid place-items-center text-primary disabled:opacity-30 enabled:hover:bg-secondary '+(step === 1 ? 'order-last' : '')}
-            disabled={step === 1 ? Number(value) >= max : Number(value) <= min}
-            onClick={() => change(String(Math.min(max, Math.max(min, Number(value)+step))))}>
-            {step === 1 ? <Plus size={16}/> : <Minus size={16}/>}
-          </button>)}
-          <input aria-label={label} inputMode="numeric" className="w-0 min-w-8 flex-1 h-11 text-center font-semibold tabular-nums outline-none"
+        <label className="block text-sm font-medium mb-1.5" htmlFor={'range-'+index}>{label}</label>
+        <div className="flex border border-input rounded-xl items-center focus-within:ring-2 focus-within:ring-primary/50">
+          <input id={'range-'+index} inputMode="numeric" className="w-0 min-w-8 flex-1 h-12 pl-4 font-semibold tabular-nums outline-none text-base"
             value={value} onFocus={e => e.target.select()} onChange={e => change(e.target.value.replace(/[٠-٩۰-۹]/g, ch => String(ch.charCodeAt(0) & 15)).replace(/\D/g,'').slice(0,3))}/>
+          <div className="relative size-11 grid place-items-center rounded-xl text-primary hover:bg-secondary">
+            <ChevronDown size={18}/>
+            <select aria-label={'Choose '+label.toLowerCase()} className="absolute inset-0 w-full opacity-0 cursor-pointer"
+              value={Number(value) >= min && Number(value) <= max ? Number(value) : ''}
+              onChange={e => change(e.target.value)}>
+              <option value="" disabled hidden>Choose</option>
+              {Array.from({length:max-min+1}, (_,i) => <option value={min+i} key={i}>{min+i}</option>)}
+            </select>
+          </div>
         </div>
       </div>
     })}
-    {!valid && <p role="alert" className="col-span-2 text-sm text-destructive">Choose ayahs 1–{max} in reading order.</p>}
+    {!valid && start && end && <p role="alert" className="col-span-2 text-sm text-destructive">
+      {Number(start) > Number(end) ? 'The last ayah must come after the first or be the same.' : 'Choose ayahs between 1 and '+max+'.'}
+    </p>}
   </div>
 }

@@ -72,10 +72,11 @@ function TrackPlayer({track, bounds, reciterId, paused, setPaused, onStop, onCha
   const ref = track.surah+':'+track.ayah
   const reciter = getReciterById(reciterId)
 
-  // Keep the sticky index, settings and verse navigation aligned at every width.
+  // Keep sticky practice and selection controls above the player at every width.
   useLayoutEffect(() => {
     const bar = root.current!
-    const surface = bar.closest<HTMLElement>('.reading-surface')!
+    const surface = bar.closest<HTMLElement>('.reading-surface[data-layout]')
+    if (!surface) return
     const measure = () => surface.style.setProperty('--player-height', bar.offsetHeight+'px')
     measure()
     const observer = new ResizeObserver(measure)
@@ -181,34 +182,31 @@ function TrackPlayer({track, bounds, reciterId, paused, setPaused, onStop, onCha
     setPaused(!paused)
   }
 
-  const returnTo = useRef<'speed' | 'repeat'>('repeat')
-  const restoreFocus = useRef(false)
+  const [returnTo, setReturnTo] = useState<'speed' | 'repeat'>()
 
   function openPanel(value: Panel) {
-    returnTo.current = value === 'speed' ? 'speed' : 'repeat'
+    setReturnTo(undefined)
     setPanel(current => value !== 'section' && current === value ? undefined : value)
   }
 
   function closePanel() {
-    restoreFocus.current = true
+    setReturnTo(panel === 'speed' ? 'speed' : 'repeat')
     setPanel(undefined)
   }
 
   useLayoutEffect(() => {
     if (panel) {
       root.current?.querySelector<HTMLElement>('.audio-editor [aria-pressed=true], .audio-editor [role=slider]')?.focus({preventScroll:true})
-    } else if (restoreFocus.current) {
-      root.current?.querySelector<HTMLElement>(`[data-setting="${returnTo.current}"]`)?.focus({preventScroll:true})
-      restoreFocus.current = false
+    } else if (returnTo) {
+      root.current?.querySelector<HTMLElement>(`[data-setting="${returnTo}"]`)?.focus({preventScroll:true})
     }
-  }, [panel])
+  }, [panel, returnTo])
 
   useEffect(() => {
     if (!panel) return
     const outside = (e: Event) => {
       if (!root.current?.contains(e.target as Node)) setPanel(undefined)
     }
-    // Collapsing on pointerdown would move a verse out from under the user's tap.
     document.addEventListener('click',outside,true)
     return () => {
       document.removeEventListener('click',outside,true)
@@ -261,7 +259,15 @@ function TrackPlayer({track, bounds, reciterId, paused, setPaused, onStop, onCha
   const timelinePosition = Math.min(timelineLength, Math.max(0, time - range.start))
   const repeatMode = section ? 'Section' : repeat ? 'Whole ayah' : 'Off'
   const transport = error ? 'Retry audio' : paused ? 'Play' : 'Pause'
-  return <section className="recitation border-t" ref={root} aria-label="Recitation player">
+  return <section className="recitation border-t" ref={root} aria-label="Recitation player"
+    onKeyDown={event => {
+      // Handle Escape here before the reader's document shortcuts can exit practice.
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      event.preventDefault()
+      event.stopPropagation()
+      if (panel) closePanel()
+      else onStop()
+    }}>
     <audio ref={audio} src={plan?.url} preload="auto"
       onLoadedMetadata={e => {
         if (!plan) return

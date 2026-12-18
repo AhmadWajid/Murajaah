@@ -373,21 +373,6 @@ body {
   border-color: color-mix(in oklch, var(--accent) 25%, var(--border));
 }
 
-/* Verse action buttons: fade slightly on desktop mice, but never fully hide.
-   Touch devices (iPad) that match this query still see the buttons at reduced
-   opacity, keeping them usable without hover. */
-@media (hover: hover) and (pointer: fine) and (min-width: 1024px) {
-  .ayah-actions-toolbar {
-    opacity: 0.5;
-    transition: opacity 0.3s ease, transform 0.3s ease;
-  }
-
-  .group:hover .ayah-actions-toolbar,
-  .group:focus-within .ayah-actions-toolbar {
-    opacity: 1;
-  }
-}
-
 /* ─── Primary action button — solid, restrained, no gradient flashiness ─── */
 .btn-primary {
   background: var(--primary);
@@ -857,7 +842,7 @@ button:not(:disabled) { cursor:pointer }
   max-width:1480px; margin:auto; display:flex; align-items:flex-start;
 }
 .reading-surface[data-layout=continuous] { background:var(--card) }
-.reading-surface[data-layout=verse] { padding-bottom:8rem }
+.reading-surface[data-layout=verse] { padding-bottom:calc(8rem + env(safe-area-inset-bottom)); --selection-offset:var(--player-height) }
 .reading-surface { --index-width:310px; --player-height:0px }
 .reader-toolbar { position:relative; padding:9px 24px; gap:20px; align-items:center }
 .reader-tools, .reader-pager, .reader-pager button { display:flex; align-items:center; justify-content:center }
@@ -867,7 +852,7 @@ button:not(:disabled) { cursor:pointer }
 .reader-pager button:disabled { opacity:.35 }
 .reader-sidebar {
   width:var(--index-width, 310px); flex-shrink:0; flex-direction:column; padding:22px 18px 12px 24px;
-  position:sticky; top:calc(122px + var(--player-height)); height:calc(100dvh - 122px - var(--player-height)); border-right:1px solid var(--border);
+  position:sticky; top:122px; height:calc(100dvh - 122px - var(--player-height)); border-right:1px solid var(--border);
   background:var(--card);
 }
 .index-row { display:flex; align-items:center; width:100%; gap:4px; padding:5px 4px 5px 9px; min-height:48px; font-size:13px; font-weight:550; border-radius:9px }
@@ -875,28 +860,28 @@ button:not(:disabled) { cursor:pointer }
 .index-row[aria-current=true] { background:var(--secondary); color:var(--primary) }
 .index-number { display:grid; place-items:center; height:30px; width:30px; border-radius:9px; background:var(--muted); color:var(--muted-foreground); font-size:12px; font-weight:550; flex-shrink:0 }
 .index-row[aria-current=true] .index-number { background:var(--primary); color:var(--primary-foreground) }
-[data-verse], [id^=ayah-] { scroll-margin-top:calc(144px + var(--player-height)) }
+[data-verse], [id^=ayah-] { scroll-margin-top:136px }
 @keyframes verse-focus { from {background:var(--secondary)} to {background:transparent} }
 .verse-target { animation:verse-focus 2s ease-out }
 @media(max-width: 1023px) {
   .reader-toolbar { padding:7px 12px; gap:10px }
 }
 @media(max-width: 740px) {
-  .reader-toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px; padding:4px 10px }
-  .reader-tools { grid-column:1/-1; width:100%; justify-content:space-between }
-  .reader-tools .reader-tool { gap:5px; padding:0 6px; font-size:12px }
-  .reader-tools .reader-tool span { display:inline }
+  .reader-toolbar { gap:4px; padding:6px 10px }
+  .reader-tools { flex-shrink:0 }
+  .reader-tools > .reader-tool { width:42px; height:42px }
   .reader-pager { gap:1px; border:none }
-  .reader-pager button { width:30px }
+  .reader-pager button { width:34px; height:40px }
   .reader-toolbar > div:first-child .reader-tool { padding:0 4px; gap:5px }
-  [data-verse], [id^=ayah-] { scroll-margin-top:calc(158px + var(--player-height)) }
+  [data-verse], [id^=ayah-] { scroll-margin-top:123px }
 }
-@media(max-width:374px) {
-  .reader-tools .reader-tool span {display:none}
+@media(max-width: 374px) {
+  .reader-toolbar { padding-inline:5px }
+  .reader-pager button {width:30px}
+  .reader-toolbar > div:first-child button svg:last-child {display:none}
 }
 .chapter-heading { margin: 12px 0 20px; padding:18px 12px; border-block:1px solid var(--border) }
 .chapter-heading h2 {font-family:Georgia,serif; font-size:25px}
-.reading-surface .ayah-actions-toolbar { opacity:1; pointer-events:auto }
 .reading-surface .arabic-text {letter-spacing:normal!important;line-height:2!important;word-spacing:.09em!important}
 .reading-surface .translation-text { color:var(--muted-foreground); line-height:1.65!important }
 .reading-surface .arabic-text span {overflow-wrap:normal!important;word-break:normal!important}
@@ -935,10 +920,9 @@ button:not(:disabled) { cursor:pointer }
 }
 
 /* The toolbar stays usable while a single quick setting is open. */
-.reader-tools .reader-tool[aria-expanded="true"], .ayah-actions-toolbar .reader-tool[aria-expanded="true"] { background:var(--secondary); color:var(--primary) }
-.reader-tool[data-tool=mistakes] {color:var(--warning)}
+.reader-tools .reader-tool[aria-expanded="true"] { background:var(--secondary); color:var(--primary) }
 .reader-options {
-  position:absolute; top:calc(100% + 12px + var(--player-height)); right:0; z-index:1;
+  position:absolute; top:calc(100% + 12px); right:0; z-index:1;
   width:min(370px, calc(100vw - 20px)); max-height:min(565px, calc(100dvh - 155px - var(--player-height)));
   box-shadow:0 14px 38px rgb(16 45 37 / 11%),0 2px 6px rgb(16 45 37 / 4%);
 }
@@ -946,59 +930,84 @@ button:not(:disabled) { cursor:pointer }
 .reader-tool:focus-visible, .reader-options :focus-visible { outline:2px solid var(--ring); outline-offset:1px }
 .reader-options input[type=search]:focus-visible {outline:none}
 .ayah-controls {container-type:inline-size}
-.ayah-actions-toolbar {margin-left:auto}
-.ayah-actions-toolbar .reader-tool {padding:0 9px; gap:6px; min-width:36px}
-@container (max-width: 605px) {
-  .ayah-actions-toolbar .reader-tool span { display:none }
-  .ayah-actions-toolbar .reader-tool {padding:0 4px}
+.ayah-quick, .ayah-study { display:flex; align-items:center; gap:2px; color:var(--muted-foreground) }
+.ayah-quick { margin-left:auto }
+.ayah-quick button, .ayah-study button {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px; min-width:44px;
+  padding:0 10px; font-size:13px; font-weight:550; border-radius:10px;
+  transition:color .15s,background-color .15s;
 }
-@container (min-width: 312px) and (max-width: 605px) {
-  .ayah-actions-toolbar .study-action span { display:inline; font-size:12px }
-  .ayah-actions-toolbar .study-action svg { display:none }
+.ayah-quick button[aria-pressed=true] { background:var(--secondary); color:var(--primary) }
+.ayah-quick [data-flag][aria-pressed=true] {color:var(--warning);background:color-mix(in srgb,var(--warning) 9%,transparent)}
+.ayah-study {
+  gap:8px;
+  margin-top:18px;
+  padding-top:10px;
+  border-top:1px solid var(--border);
 }
-@container (max-width: 270px) {
-  .ayah-actions-toolbar {flex-wrap:wrap; justify-content:flex-end}
+.ayah-study button { padding-inline:14px }
+@media (hover: hover) {
+  .ayah-quick button:not([aria-pressed=true]):hover, .ayah-study button:not(.finish-review):enabled:hover {
+    color:var(--foreground);
+    background:color-mix(in srgb,var(--foreground) 5%,var(--card));
+  }
 }
-.ayah-actions-toolbar .practice-action {color:var(--primary);transition:background-color .15s ease}
-@container (max-width: 680px) {
-  .ayah-actions-toolbar .reader-tool:not(.study-action) span {display:none}
-  .ayah-actions-toolbar .reader-tool {padding:0 5px}
+.ayah-study button:not(.finish-review):active {background:var(--muted)}
+.ayah-study button:disabled {opacity:.5}
+.ayah-study .finish-review {margin-left:auto; background:var(--primary); color:var(--primary-foreground)}
+.ayah-controls :is(button,[role=button]):focus-visible {outline:2px solid var(--ring);outline-offset:1px}
+@container (max-width: 475px) {
+  .ayah-quick { gap:0 }
+  .ayah-quick button { padding-inline:5px; font-size:12px; gap:4px }
+  .ayah-quick button[data-flag] span { display:none }
+  .ayah-study { gap:2px; margin-top:14px; padding-top:8px }
+  .ayah-study button { flex:1; padding-inline:4px; font-size:12px; gap:5px }
+  .ayah-study:has(.finish-review) button {flex-direction:column; min-height:52px}
 }
-@container (max-width: 400px) {
-  .ayah-actions-toolbar .study-action:not(.practice-action) span {display:none}
-  .ayah-actions-toolbar .study-action:not(.practice-action) svg {display:block}
-  .ayah-actions-toolbar .practice-action span {display:inline;font-size:12px}
-  .ayah-actions-toolbar .practice-action svg {display:none}
-  .ayah-actions-toolbar {flex-wrap:wrap;justify-content:flex-end}
-  .ayah-actions-toolbar .reader-tool {min-width:34px;padding:0 3px}
-}
-@media (max-width: 990px) and (min-width:741px) {
-  .reader-tools .reader-tool span {display:none}
+@container (max-width: 335px) {
+  .ayah-study button {flex-direction:column; min-height:52px; gap:4px}
 }
 @media (max-width: 740px) {
-  .reader-options {top:calc(100% + 7px + var(--player-height)); max-height:min(63dvh, calc(100dvh - 168px - var(--player-height)))}
-  .reader-tools:has([data-tool=mistakes]) [data-tool=mistakes] span {display:none}
-}
-@media (max-width: 430px) {
-  .reader-tools:has([data-tool=mistakes]) .reader-tool span { display:none }
+  .reader-options {top:calc(100% + 7px); max-height:calc(100dvh - 140px - var(--player-height))}
 }
 
 /* Use the existing index column for controls without reflowing the verse. */
 @media (min-width: 1024px) {
   .reader-toolbar[data-docked=true] .reader-tools { position:static }
   .reader-toolbar[data-docked=true] .reader-options {
-    top:calc(100% + 1px + var(--player-height)); left:0; right:auto; width:var(--index-width);
+    top:calc(100% + 1px); left:0; right:auto; width:var(--index-width);
     height:calc(100dvh - 122px - var(--player-height)); max-height:none; border-radius:0; box-shadow:none;
     border-width:0 1px 0 0; padding-top:8px;
   }
   .reading-surface:has(.reader-options) .reader-sidebar {visibility:hidden}
 }
 
-/* The sticky header grows in flow. Browser scroll anchoring would otherwise
-   keep the card at its old screen position, beneath the newly opened tools. */
-.reading-surface { overflow-anchor: none }
-
-.recitation {background:color-mix(in srgb, var(--secondary) 38%, var(--card))}
+/* Audio sits outside the reading flow. In continuous view the space above
+   the navigation buttons is reserved inside the sticky study dock. */
+.reading-surface { overflow-anchor:none }
+.reading-surface[data-layout] > .recitation {
+  position:fixed; z-index:35; inset:auto 0 0;
+  padding-bottom:env(safe-area-inset-bottom);
+  box-shadow:0 -4px 18px rgb(15 40 35 / 6%);
+}
+.reading-surface[data-layout=continuous] {
+  --reader-bar-height:58px;
+  --selection-height:0px;
+}
+.reading-surface[data-layout=continuous]:has([data-selecting=true]) { --selection-height:74px }
+.reading-surface[data-layout=continuous]:has([data-reader-dock]) > .recitation {
+  bottom:calc(var(--reader-bar-height) + var(--selection-height) + env(safe-area-inset-bottom));
+  padding-bottom:0;
+  border-bottom:1px solid var(--border);
+  box-shadow:none;
+}
+@media(max-width:450px) {
+  .reading-surface[data-layout=continuous] { --reader-bar-height:52px }
+}
+.reading-surface[data-layout=verse] :is(button,[role=button]) {
+  scroll-margin-bottom:calc(var(--player-height) + 12px);
+}
+.recitation {flex-shrink:0; background:var(--card)}
 .recitation-row {
   width:100%; max-width:1480px; margin:auto; padding:8px 24px;
   display:grid; align-items:center; gap:16px;
@@ -1055,7 +1064,7 @@ button:not(:disabled) { cursor:pointer }
 .recitation :focus-visible {outline:2px solid var(--ring); outline-offset:2px}
 @media (max-width:899px) {
   .recitation-row {padding:6px 12px 2px; grid-template-columns:auto minmax(0,1fr) auto; gap:2px 10px}
-  .recitation-center {grid-row:2; grid-column:1/-1}
+  .recitation-center {grid-row:2; grid-column:1/-1; height:36px}
 }
 @media (max-width:540px) {
   .recitation-row {padding-inline:8px; column-gap:6px}
@@ -1075,6 +1084,5 @@ button:not(:disabled) { cursor:pointer }
   .recitation-info > span {font-size:12px}
 }
 @media (max-height:500px) {
-  .reading-surface header:has(.recitation) {top:-56px}
   .reader-options {max-height:calc(100dvh - 114px - var(--player-height))}
 }

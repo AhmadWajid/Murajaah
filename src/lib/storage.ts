@@ -90,7 +90,7 @@ export function updateMemorizationItemWithIndividualRating(
   if (itemIndex >= 0) {
     const item = data.items[itemIndex];
     
-    const result = updateIndividualAyahRating(item, ayahNumber, rating);
+    const result = updateIndividualAyahRating(item, ayahNumber, rating, undefined, data.items);
     
     if (result.shouldSplit && result.newItems) {
       // Remove the original item and add the new split items

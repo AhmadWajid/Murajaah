@@ -78,6 +78,28 @@
           "stability": 8.262876224331366,
           "difficulty": 6.018776394938751
         }
+      ],
+      "paced": [
+        {
+          "interval": 2,
+          "nextReview": "2026-01-03"
+        },
+        {
+          "interval": 4,
+          "nextReview": "2026-01-13"
+        },
+        {
+          "interval": 6,
+          "nextReview": "2026-02-06"
+        },
+        {
+          "interval": 1,
+          "nextReview": "2026-03-03"
+        },
+        {
+          "interval": 2,
+          "nextReview": "2026-03-05"
+        }
       ]
     },
     "classic": {
@@ -134,6 +156,28 @@
           "interval": 3,
           "nextReview": "2026-03-06"
         }
+      ],
+      "paced": [
+        {
+          "interval": 1,
+          "nextReview": "2026-01-02"
+        },
+        {
+          "interval": 3,
+          "nextReview": "2026-01-12"
+        },
+        {
+          "interval": 8,
+          "nextReview": "2026-02-08"
+        },
+        {
+          "interval": 1,
+          "nextReview": "2026-03-03"
+        },
+        {
+          "interval": 3,
+          "nextReview": "2026-03-06"
+        }
       ]
     },
     "hifz": {
@@ -170,6 +214,28 @@
         }
       ],
       "after": [
+        {
+          "interval": 1,
+          "nextReview": "2026-01-02"
+        },
+        {
+          "interval": 2,
+          "nextReview": "2026-01-11"
+        },
+        {
+          "interval": 2,
+          "nextReview": "2026-02-02"
+        },
+        {
+          "interval": 1,
+          "nextReview": "2026-03-03"
+        },
+        {
+          "interval": 2,
+          "nextReview": "2026-03-05"
+        }
+      ],
+      "paced": [
         {
           "interval": 1,
           "nextReview": "2026-01-02"

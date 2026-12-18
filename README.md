@@ -102,7 +102,7 @@ export function updateInterval(oldInterval: number, rating: 'easy' | 'medium' | 
 1. **Add a memorization range** (select surah/ayahs)
 2. **Review daily**: The app prompts you for due reviews
 3. **Rate your recall**: Easy/Medium/Hard
-4. **Intervals auto-adjust**: The system schedules your next review
+4. **Set your pace** in Review settings and choose a daily ayah goal. See [review pacing and examples](docs/REVIEW_PACING.md).
 
 ---
 

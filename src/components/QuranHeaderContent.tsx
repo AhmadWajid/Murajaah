@@ -8,7 +8,6 @@ import ReaderIndex from './ReaderIndex';
 import type { ReadingLayout } from '@/lib/readerPage';
 import { Rows3, AlignJustify, PanelLeft, ChevronDown, Plus, ChevronLeft, ChevronRight, Settings, Volume2, Search, X, Palette, TriangleAlert } from 'lucide-react';
 import { getNextMistakeInVerseOrder, getPreviousMistakeInVerseOrder, type MistakeData } from '@/lib/storageService';
-import { TOPIC_COLORS } from '@/lib/tajweed/colors';
 import { useTajweedFocus } from './TajweedFocus';
 import TajweedLegend, { topicNames } from './TajweedLegend';
 import ReciterPicker from './ReciterPicker';
@@ -52,10 +51,10 @@ interface QuranHeaderContentProps {
 }
 
 const tools = {
-  mistakes: {label: 'Mistakes', icon: TriangleAlert},
-  tajweed: {label: 'Tajweed', icon: Palette},
-  reciter: {label: 'Reciter', icon: Volume2},
-  display: {label: 'Display', icon: Settings},
+  display: {label: 'Reading layout', icon: Rows3, hint: 'Text size, translation and self-test'},
+  tajweed: {label: 'Tajweed colors', icon: Palette, hint: 'Highlight a rule or turn colors off'},
+  reciter: {label: 'Reciter', icon: Volume2, hint: 'Choose a voice for playback'},
+  mistakes: {label: 'Mistakes', icon: TriangleAlert, hint: 'Jump to a marked ayah'},
 };
 type Tool = keyof typeof tools;
 
@@ -116,7 +115,7 @@ export default function QuranHeaderContent(props: QuranHeaderContentProps) {
     layoutMode, selectedReciter, onReciterChange, onEnhancedMemorization, currentAyah = 1,
     onNavigateToNextMistake, pageData, mistakes} = props;
   const {topic} = useTajweedFocus();
-  const [panel, setPanel] = useState<Tool | null>(null);
+  const [panel, setPanel] = useState<Tool | 'settings' | null>(null);
   const toolbar = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
@@ -137,7 +136,8 @@ export default function QuranHeaderContent(props: QuranHeaderContentProps) {
     function escape(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         e.preventDefault();
-        dismiss();
+        if (panel === 'settings') dismiss();
+        else setPanel('settings');
       }
     }
     document.addEventListener('pointerdown', outside);
@@ -151,12 +151,12 @@ export default function QuranHeaderContent(props: QuranHeaderContentProps) {
   }, [panel]);
 
   const [showSurahSelector, setShowSurahSelector] = useState(false);
-  const [pageInput, setPageInput] = useState(String(currentPage));
-  useEffect(() => setPageInput(String(currentPage)), [currentPage]);
+  const [draftPage, setPageInput] = useState<string>();
+  const pageInput = draftPage ?? String(currentPage);
   const commitPage = () => {
     const page = Number(pageInput);
     if (Number.isInteger(page) && page >= 1 && page <= totalPages) onPageChange(page);
-    else setPageInput(String(currentPage));
+    setPageInput(undefined);
   };
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -197,7 +197,7 @@ export default function QuranHeaderContent(props: QuranHeaderContentProps) {
     <>
       <div className="reader-toolbar" data-docked={props.indexOpen && layoutMode === 'single'}>
         <div className="flex gap-1 items-center min-w-0">
-          {layoutMode === 'single' && <button className="reader-tool hidden lg:flex" aria-label="Toggle Quran index"
+          {layoutMode === 'single' && <button className="reader-tool hidden lg:flex" aria-label="Toggle Quran index" title="Quran index"
             aria-expanded={props.indexOpen} onClick={props.onToggleIndex}><PanelLeft size={18}/></button>}
           <button className="reader-tool min-w-0" onClick={() => setShowSurahSelector(true)} aria-label="Find surah or ayah">
             <Search size={16} className="shrink-0"/>
@@ -210,12 +210,12 @@ export default function QuranHeaderContent(props: QuranHeaderContentProps) {
           <button aria-label="Next page" onClick={() => onPageChange(currentPage + step)}
             disabled={currentPage + step > totalPages}><ChevronLeft size={17}/></button>
           <label className="flex items-center gap-1 text-xs text-muted-foreground">
-            Page
+            <span className="hidden min-[480px]:inline">Page</span>
             <input aria-label="Page number" type="text" inputMode="numeric" value={pageInput}
               onFocus={e => e.target.select()} onChange={e => setPageInput(e.target.value)}
               onBlur={commitPage} onKeyDown={e => {
                 if (e.key === 'Enter') e.currentTarget.blur();
-                if (e.key === 'Escape') setPageInput(String(currentPage));
+                if (e.key === 'Escape') setPageInput(undefined);
               }} className="w-9 rounded bg-secondary text-primary text-sm text-center h-7 font-semibold" />
             <span className="hidden sm:inline">/ {totalPages}</span>
           </label>
@@ -223,29 +223,41 @@ export default function QuranHeaderContent(props: QuranHeaderContentProps) {
             disabled={currentPage <= step}><ChevronRight size={17}/></button>
         </div>
         <div className="reader-tools relative" ref={toolbar}>
-          {(Object.keys(tools) as Tool[]).map(key => {
-            if (key === 'mistakes' && (!onNavigateToNextMistake || (!prevMistake && !nextMistake))) return null;
-            const {label, icon: Icon} = tools[key];
-            const filtered = key === 'tajweed' && !!topic;
-            const name = filtered ? topicNames[topic] ?? 'Colors off' : label;
-            return <button key={key} className="reader-tool" data-tool={key} aria-haspopup="dialog"
-              aria-label={filtered ? 'Tajweed · '+name : label} aria-expanded={key === panel}
-              aria-controls={key === panel ? 'reader-options' : undefined}
-              onClick={e => { opener.current = e.currentTarget; setPanel(key === panel ? null : key); }}>
-              <Icon size={17} style={{color:filtered ? TOPIC_COLORS[topic] : undefined}}/>
-              <span>{filtered && name.length > 9 ? name.split(' ')[0] : name}</span>
-            </button>;
-          })}
-          {onEnhancedMemorization && <Button size="sm" onClick={() => {setPanel(null); onEnhancedMemorization();}} className="sm:ml-2 gap-1.5">
-            <Plus size={16}/>Add review
+          <button className="reader-tool" aria-label="Reader settings" title="Reader settings"
+            aria-haspopup="dialog" aria-expanded={!!panel} aria-controls={panel ? 'reader-options' : undefined}
+            onClick={e => {opener.current = e.currentTarget; setPanel(panel ? null : 'settings')}}>
+            <Settings size={18}/><span className="hidden md:inline">Settings</span>
+          </button>
+          {onEnhancedMemorization && <Button size="lg" title="Add review" aria-label="Add review"
+            onClick={() => {setPanel(null); onEnhancedMemorization();}} className="sm:ml-2 max-[560px]:size-10 max-[560px]:has-[>svg]:px-0">
+            <Plus size={17}/><span className="hidden min-[560px]:inline">Add review</span>
           </Button>}
           {panel && <div key={panel} ref={panelRef} role="dialog" id="reader-options" tabIndex={-1}
             aria-labelledby="options-title" className="reader-options absolute right-0 top-full flex flex-col bg-card border rounded-2xl outline-none">
-            <div className="flex items-center justify-between pl-5 pr-3 py-2.5">
-              <h3 id="options-title" className="text-base font-semibold">{panel === 'tajweed' ? 'Tajweed colors' : tools[panel].label}</h3>
-              <button className="grid place-items-center rounded-lg size-9 hover:bg-muted text-muted-foreground"
-                aria-label="Close panel" onClick={dismiss}><X size={18}/></button>
+            <div className="flex items-center gap-1 px-2 py-2 border-b">
+              {panel !== 'settings' && <button className="reader-tool size-11" aria-label="Back to settings"
+                onClick={() => setPanel('settings')}><ChevronLeft size={18}/></button>}
+              <h3 id="options-title" className="text-base font-semibold first:pl-3">
+                {panel === 'settings' ? 'Reader settings' : tools[panel].label}
+              </h3>
+              <button className="reader-tool ml-auto size-11" aria-label="Close panel" onClick={dismiss}><X size={18}/></button>
             </div>
+            {panel === 'settings' && <div className="overflow-y-auto overscroll-contain p-2">
+              {(Object.keys(tools) as Tool[]).map(key => {
+                if (key === 'mistakes' && (!onNavigateToNextMistake || (!prevMistake && !nextMistake))) return null;
+                const {label, icon: Icon, hint} = tools[key];
+                return <button key={key} className="flex gap-3 items-center rounded-xl hover:bg-muted text-left w-full px-3 py-3.5"
+                  onClick={() => setPanel(key)}>
+                  <Icon size={18} className="text-primary shrink-0"/>
+                  <span className="flex-1 text-sm font-semibold">{label}
+                    <span className="block text-xs font-normal text-muted-foreground mt-1">
+                      {key === 'tajweed' && topic ? topicNames[topic] ?? 'Colors off' : hint}
+                    </span>
+                  </span>
+                  <ChevronRight size={16} className="text-muted-foreground"/>
+                </button>;
+              })}
+            </div>}
             {panel === 'tajweed' && <TajweedLegend close={dismiss}/>}
             {panel === 'reciter' && <ReciterPicker selected={selectedReciter} choose={id => {onReciterChange(id); dismiss();}}/>}
             {panel === 'display' && <DisplaySettings {...props}/>}

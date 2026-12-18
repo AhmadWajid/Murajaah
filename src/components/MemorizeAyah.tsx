@@ -2,7 +2,7 @@
 
 import { createPortal } from 'react-dom'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Eye, EyeOff, Info, Maximize2 } from 'lucide-react'
+import { ArrowRight, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Eye, EyeOff, Info, Maximize2, X } from 'lucide-react'
 import { adjacentVerse } from '@/lib/recitationControls'
 import { hasStudyData, loadStudyChapter, studyFor, wordExcerpt, wordMeanings, type Study } from '@/lib/hifdh'
 import type { TajweedWord } from '@/lib/tajweedService'
@@ -12,6 +12,7 @@ import { alignReaderText } from '@/lib/readerAlignment'
 import styles from './MemorizeAyah.module.css'
 
 interface Props {
+  studyActions?: React.ReactNode
   inline?: { controls: HTMLElement; marker: React.ReactNode }
   id: string
   surah: number
@@ -52,7 +53,7 @@ export default function MemorizeAyah(props: Props) {
     <Practice {...props} study={study} loading={loading} />
     {failed && createPortal(retryNotice, props.inline.controls)}
   </>
-  return <section className={styles.panel} id={id} aria-label={'Memorize ' + ref}
+  return <section className={styles.panel} tabIndex={-1} id={id} aria-label={'Memorize ' + ref}
     onClick={event => event.stopPropagation()}
     onKeyDown={event => {
       event.stopPropagation()
@@ -64,7 +65,7 @@ export default function MemorizeAyah(props: Props) {
 }
 
 function Practice({ surah, ayah, text, words, arabicSize, englishSize, translation, initiallyHidden,
-  inline, navigate, study, loading, id }: Props & { study: Study | null; loading: boolean }) {
+  inline, navigate, study, loading, id, studyActions, close }: Props & { study: Study | null; loading: boolean }) {
   const [step, setStep] = useState(0)
   const [whole, setWhole] = useState(initiallyHidden)
   const [selected, setSelected] = useState(0)
@@ -303,10 +304,11 @@ function Practice({ surah, ayah, text, words, arabicSize, englishSize, translati
             }}>
             {hidden ? <Eye/> : <EyeOff/>}{hidden ? 'Show' : 'Hide'}
           </button>}
-          {entry && <button ref={moreButton} aria-label="More options"
+          {(entry || studyActions) && <button ref={moreButton} aria-label="More options"
             aria-expanded={more} aria-controls={id+'-more'} onClick={() => toggleDrawer('more')}>
             <Ellipsis/>
           </button>}
+          {!inline && <button title="Close practice" aria-label="Close practice" onClick={close}><X/></button>}
         </div>
         {hidden && !loading && <div className={styles.recall}>
           <span aria-live="polite">{revealed} of {end-start+1} revealed</span>
@@ -317,6 +319,7 @@ function Practice({ surah, ayah, text, words, arabicSize, englishSize, translati
 
     {more && <div ref={details} id={id+'-more'} className={styles.options}>
       <div className={styles.tools}>
+        {studyActions}
         {multiple && <button onClick={toggleWhole}><Maximize2/>{whole ? 'Back to phrases' : 'Full ayah'}</button>}
         {multiple && !whole && nextAyah && <button onClick={nextAyah}><ArrowRight/>Next ayah</button>}
       </div>

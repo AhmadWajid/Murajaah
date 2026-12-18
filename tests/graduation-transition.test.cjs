@@ -2,16 +2,25 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { calculateReviewInterval: review, adaptiveTransitionProgress: progress } = require('../src/lib/reviewAlgorithms.ts');
 const { mockPassage, simulate } = require('../src/lib/reviewSimulator.ts');
-const { run, definitions } = require('../scripts/evaluate-graduation-candidates.cjs');
+const { definitions } = require('../scripts/evaluate-graduation-candidates.cjs');
 const { production } = require('../scripts/verify-graduation-transition.cjs');
 const baseline = require('../scripts/lib/load-scheduler-baseline.cjs').loadBaselineScheduler();
 const settings={algorithm:'adaptive'}, zone='America/Los_Angeles';
 const apply=(item,rating='easy',date=item.nextReview)=>review(item,rating,settings,zone,date);
 function graduate(rating='easy') {let item=mockPassage('2026-01-01',true);for(let i=0;i<5;i++) item=apply(item,rating);return item;}
-for(const name of Object.keys(definitions)) test(`integrated transition matches isolated candidate: ${name}`,()=>{
- const actual=production(name), expected=run('relaxingGrowth',name);
- assert.deepEqual(actual.rows.map(r=>[r.day,r.rating,r.interval,r.stability,r.beginner]),expected.rows.map(r=>[r.day,r.rating,r.interval,r.stability,r.beginner]));
- assert.deepEqual(actual.burden,expected.burden);
+const yearlyBurden = {easy:18, medium:24, mixed:37, deepRecovery:25, earlyFailure:23,
+ immediateLapse:26, laterLapse:25, overdue:17, sameDay:100};
+for(const name of Object.keys(definitions)) test(`paced transition and yearly workload: ${name}`,()=>{
+ const actual=production(name);
+ assert.equal(actual.burden[365], yearlyBurden[name]);
+ for (const [index, row] of actual.rows.entries()) {
+  assert(row.interval >= 1 && row.interval <= 30);
+  if(row.rating === 'hard') assert.equal(row.interval,1);
+  if(index && !actual.rows[index-1].beginner) {
+   const factor = row.rating === 'easy' ? 2 : 1.5;
+   assert(row.interval <= Math.round(actual.rows[index-1].interval * factor));
+  }
+ }
 });
 test('transition keeps FSRS memory, differentiates ratings, and resets on failure',()=>{
  const item=graduate();assert.equal(progress(item),0);
@@ -36,20 +45,26 @@ test('early reviews do not advance transition or postpone existing due date',()=
  const item=graduate(); const early=apply(item,'easy','2026-01-08');
  assert.equal(progress(early),0); assert.equal(early.interval,item.interval);assert.equal(early.nextReview,item.nextReview);
 });
-test('mature legacy records remain unrestricted; transition persists through JSON',()=>{
+test('mature legacy records use paced dates and retain FSRS state; transition persists through JSON',()=>{
  const item=graduate();assert.deepEqual(apply(JSON.parse(JSON.stringify(item))),apply(item));
  const mature={...item,beginnerStartedAtReview:undefined};
- for(const rating of ['easy','medium','hard']) assert.deepEqual(apply(mature,rating),baseline(mature,rating,settings,zone,mature.nextReview));
+ for(const rating of ['easy','medium','hard']) {
+  const updated = apply(mature,rating), model = baseline(mature,rating,settings,zone,mature.nextReview);
+  assert.equal(updated.stability,model.stability);
+  assert.equal(updated.difficulty,model.difficulty);
+  assert.equal(updated.interval,{easy:10,medium:8,hard:1}[rating]);
+ }
  for(const offset of [undefined,NaN,Infinity,-1,1000,1.5]) {
   const legacy={...mature,beginnerStartedAtReview:offset};assert.equal(progress(apply(legacy)),undefined);
  }
 });
-test('transition releases permanently and mature lapses retain normal FSRS behavior',()=>{
+test('transition releases at the pace limit and mature lapses return tomorrow',()=>{
  for(const rating of ['easy','medium']) {
   let item=graduate(rating), n=0;
   while(progress(item)!==undefined && n++<20) item=apply(item,rating);
-  assert(n<20);assert.equal(item.interval,365);
-  assert.deepEqual(apply(item,'hard'),baseline(item,'hard',settings,zone,item.nextReview));
+  assert(n<20);assert.equal(item.interval,rating==='easy'?30:20);
+  assert.equal(apply(item,'hard').stability,baseline(item,'hard',settings,zone,item.nextReview).stability);
+  assert.equal(apply(item,'hard').interval,1);
   assert.equal(apply(item,'hard').isBeginner,false);
  }
 });

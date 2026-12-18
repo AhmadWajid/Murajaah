@@ -68,7 +68,8 @@ test('FSRS reference vectors: initialization and unclamped mean reversion', () =
  const first = step(mockPassage(start, false), 'medium');
  assert.equal(first.stability, 2.3065);
  assert(Math.abs(first.difficulty - (6.4133 - Math.exp(.8334 * 2) + 1)) < 1e-10);
- const next = step(first, 'medium');
+ // Keep the reference vector at two days even when the new schedule asks for one.
+ const next = step(first, 'medium', 'adaptive', '2026-01-03');
  const r = (1 + (Math.pow(.9, -1 / .1542) - 1) * 2 / first.stability) ** -.1542;
  const expectedS = first.stability * (1 + Math.exp(1.8722) * (11 - first.difficulty) * first.stability ** -.1666 * (Math.exp(.796 * (1-r))-1));
  assert(Math.abs(next.stability - expectedS) < 1e-10);
@@ -148,7 +149,7 @@ test('fixed-date before/after fixtures guard documented results', () => {
  const events = fixture.dates.map((date, i) => ({ date, rating: fixture.ratings[i] }));
  for (const algorithm of ALGORITHMS) {
   const rows = simulate(algorithm, fixture.dates[0], false, events, 'UTC');
-  assert.deepEqual(rows.map(r => r.after.interval), fixture.algorithms[algorithm].after.map(r => r.interval));
+  assert.deepEqual(rows.map(({after: { interval, nextReview }}) => ({interval, nextReview})), fixture.algorithms[algorithm].paced);
  }
 });
 test('same-day Classic/Hifz successes retain next due and invalid due dates are repaired', () => {
