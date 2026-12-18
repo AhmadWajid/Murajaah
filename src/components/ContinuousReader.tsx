@@ -10,6 +10,7 @@ import type { QuranContentProps } from './QuranContent'
 import MemorizeAyah from './MemorizeAyah'
 import { formatTranslation } from './AyahTranslation'
 import AyahCard from './AyahCard'
+import { AyahStudyActions } from './useAyahStudy'
 import { MemorizeContext } from './MemorizeContext'
 import { AyahMarker, PassageHeading } from './PassageText'
 import { TajweedAyahText } from './TajweedAyahText'
@@ -37,6 +38,8 @@ export default function ContinuousReader(props: QuranContentProps) {
   const practicing = !!(detail && practice?.active && !concealed(practice.active))
   const expanded = !!detail && (studyOpen || !!practice?.active)
   const position = detail ? {surah:detail.surah.number, ayah:detail.numberInSurah} : null
+  const translation = detail && position && props.showTranslation && !concealed(reference(detail))
+    ? formatTranslation(detail.translation, position.ayah === 1 && position.surah !== 1 && position.surah !== 9) : ''
   const previous = position && adjacentVerse(position, -1)
   const next = position && adjacentVerse(position, 1)
   const selected = (s: number, a: number) => Array.from(selectedAyahs).some(v => v.surah === s && v.ayah === a)
@@ -122,7 +125,7 @@ export default function ContinuousReader(props: QuranContentProps) {
           <MemorizeAyah id="practice-ayah" inline={{controls:practiceControls, marker}}
             text={verse.text} words={verse.words} surah={s} ayah={a}
             initiallyHidden={!!hideWords} arabicSize={arabicFontSize} englishSize={props.translationFontSize ?? 17}
-            translation={props.showTranslation ? formatTranslation(verse.translation, a === 1 && s !== 1 && s !== 9) : ''}
+            translation={translation}
             close={close} navigate={practice.navigate}/>
           : <TajweedAyahText displayMode="inline" ayahText={verse.text} words={verse.words}
             surahNumber={s} ayahNumber={a} arabicFontSize={arabicFontSize}
@@ -211,15 +214,17 @@ export default function ContinuousReader(props: QuranContentProps) {
         <button disabled={!position} onClick={() => position && props.onPlayAudio(position.surah, position.ayah)}
           aria-label={(listening ? 'Pause' : 'Play')+' audio for '+active}>
           {listening ? <Pause size={16}/> : <Play size={16}/>}
-          {listening ? 'Pause' : 'Listen'}
+          <span>{listening ? 'Pause' : 'Listen'}</span>
         </button>
-        <button ref={studyButton} aria-expanded={expanded} aria-controls={practicing ? 'practice-controls' : expanded ? 'ayah-tools' : undefined}
+        {detail && position && <AyahStudyActions key={active} {...position} text={detail.text} translation={translation}
+          wordTranslations={props.showWordByWordTooltip ? props.wordByWordData : undefined}/>}
+        <button ref={studyButton} aria-label="Study" aria-expanded={expanded} aria-controls={practicing ? 'practice-controls' : expanded ? 'ayah-tools' : undefined}
           disabled={!position} onClick={() => {
             if (expanded) return close()
             revealOnChange.current = true
             onStudyChange(true)
           }}>
-          <BookOpen size={17}/>Study{expanded ? <ChevronDown size={15}/> : <ChevronUp size={15}/>}
+          <BookOpen size={17}/><span>Study</span>{expanded ? <ChevronDown size={15}/> : <ChevronUp size={15}/>}
         </button>
       </div>
     </div>

@@ -6,10 +6,9 @@ import AyahTranslation, { formatTranslation } from './AyahTranslation';
 import MemorizeAyah from './MemorizeAyah';
 import { MistakeData } from '@/lib/storageService';
 import { TajweedAyahText } from './TajweedAyahText';
-import { TajweedBreakdownModal } from './TajweedBreakdownModal';
-import { TafsirContent } from './TafsirContent';
+import { useAyahStudy } from './useAyahStudy';
 import ReviewRatingDialog from './ReviewRatingDialog';
-import { Layers, Play, Pause, Bookmark, Flag, BookOpen, CircleCheck, BookOpenCheck } from 'lucide-react';
+import { Play, Pause, Bookmark, Flag, CircleCheck, BookOpenCheck } from 'lucide-react';
 
 const VerseStarMedallion = ({ num, className }: { num: number; className?: string }) => (
   <svg
@@ -150,11 +149,6 @@ export default function AyahCard({
   const practiceButton = useRef<HTMLButtonElement>(null);
   const practice = useContext(MemorizeContext);
   const [showReviewRatingDropdown, setShowReviewRatingDropdown] = useState(false);
-  // Tajweed breakdown modal state
-  const [studyWord, setStudyWord] = useState<number>();
-  const [showTajweedBreakdown, setShowTajweedBreakdown] = useState(false);
-  const [showTafsir, setShowTafsir] = useState(false);
-
   const handleMistakeToggle = async (e?: React.MouseEvent) => {
     e?.stopPropagation();
 
@@ -322,8 +316,11 @@ export default function AyahCard({
         setPractice?.(null);
       }
     }
+    // A Memorize link can mount the ayah before the reader scrolls to it.
+    let seen = false;
     const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting && node.isConnected) leave(entry.boundingClientRect.bottom <= 0);
+      if (entry.isIntersecting) seen = true;
+      else if (seen && node.isConnected) leave(entry.boundingClientRect.bottom <= 0);
     });
     observer.observe(node);
     document.addEventListener('click', outside, true);
@@ -343,16 +340,10 @@ export default function AyahCard({
   const readerTranslation = showTranslation && !shouldShowHidden
     ? formatTranslation(ayah.translation, finalHasBismillah) : '';
 
-  const studyActions = <>
-    <button type="button" aria-haspopup="dialog" aria-label={`Tafsir for ${mistakeKey}`}
-      onClick={() => setShowTafsir(true)}>
-      <BookOpen size={17}/>Tafsir
-    </button>
-    <button type="button" aria-haspopup="dialog" aria-label={`Tajweed details for ${mistakeKey}`}
-      onClick={() => setShowTajweedBreakdown(true)}>
-      <Layers size={17}/>Tajweed
-    </button>
-  </>;
+  const wordTranslations = showWordByWordTooltip ? wordByWordData : undefined;
+  const study = useAyahStudy({
+    surah: surahNumber, ayah: ayahNumber, text: ayah.text, translation: readerTranslation, wordTranslations,
+  });
 
   const readingActions = (
     <div className="ayah-quick" role="group" aria-label={`Actions for ${mistakeKey}`}>
@@ -362,6 +353,7 @@ export default function AyahCard({
         {isCurrentlyPlaying ? <Pause size={16}/> : <Play size={16}/>}
         <span>{isCurrentlyPlaying ? 'Pause' : 'Listen'}</span>
       </button>}
+      {!toolsHeader && study.actions}
       {onToggleAyahBookmark && (
         <button type="button" aria-pressed={isAyahBookmarked}
           title={isAyahBookmarked ? 'Remove bookmark' : 'Bookmark this ayah'}
@@ -380,14 +372,13 @@ export default function AyahCard({
     </div>
   );
 
-  const studyBar = !practicing && (
+  const studyBar = !practicing && (practice || (reviewItem && onReviewComplete)) && (
     <div className="ayah-study" role="group" aria-label={`Study ${mistakeKey}`}>
       {practice && <button ref={practiceButton} data-start-practice type="button"
         disabled={!!shouldShowHidden} aria-label={`Memorize ${mistakeKey}`}
         onClick={() => practice.setActive(mistakeKey)}>
         <BookOpenCheck size={17}/>Memorize
       </button>}
-      {studyActions}
       {reviewItem && onReviewComplete && (
         <button type="button" className="finish-review" aria-label="Finish review" onClick={() => setShowReviewRatingDropdown(true)}>
           <CircleCheck size={18}/>Finish
@@ -401,7 +392,7 @@ export default function AyahCard({
       <TajweedAyahText
         ayahText={ayah.text}
         words={ayah.words}
-        onStudyWord={index => { setStudyWord(index); setShowTajweedBreakdown(true); }}
+        onStudyWord={study.openWord}
         hideBoxColor={shouldShowHidden ? 'var(--warning)' : undefined}
         surahNumber={surahNumber}
         ayahNumber={ayahNumber}
@@ -426,7 +417,7 @@ export default function AyahCard({
       <MemorizeAyah key={mistakeKey} id={practiceId} surah={surahNumber} ayah={ayahNumber}
         text={ayah.text} words={ayah.words} translation={readerTranslation}
         initiallyHidden={hideWords} arabicSize={arabicFontSize} englishSize={translationFontSize}
-        close={closePractice} navigate={practice.navigate} studyActions={studyActions} />
+        close={closePractice} navigate={practice.navigate} />
       : toolsHeader ? shouldShowHidden && <button className="reader-tool text-warning" onClick={() =>
           onRevealMistake?.(surahNumber, ayahNumber)}>Reveal marked ayah</button> : arabicTextContainer}
 
@@ -744,21 +735,7 @@ export default function AyahCard({
           onSubmit={updated => onReviewComplete?.(updated)}
         />
       )}
-      {showTafsir && <TafsirContent surah={surahNumber} ayah={ayahNumber} text={ayah.text}
-        translation={readerTranslation} onClose={() => setShowTafsir(false)}/>}
-      {/* Tajweed Breakdown Modal */}
-      {showTajweedBreakdown && (
-        <TajweedBreakdownModal
-          surah={surahNumber}
-          ayah={ayahNumber}
-          initialWord={studyWord}
-          meanings={showWordByWordTooltip ? Object.fromEntries(wordByWordData
-            .filter(w => w.surah === surahNumber && w.ayah === ayahNumber)
-            .map(w => [w.position, w.translation])) : undefined}
-          onClose={() => {setShowTajweedBreakdown(false); setStudyWord(undefined)}}
-        />
-      )}
-
+      {study.dialog}
     </div>
   );
 }

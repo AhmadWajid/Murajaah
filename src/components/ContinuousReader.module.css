@@ -59,6 +59,7 @@
 .bar button:hover:not(:disabled), .bar button[aria-expanded=true] { background: var(--secondary) }
 .bar button:disabled { opacity: .4 }
 .bar button:focus-visible { outline: 2px solid var(--ring) }
+.bar :global(.ayah-study-actions) {color:var(--muted-foreground)}
 .reference { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; color: var(--foreground) }
 .divider { height: 20px; width: 1px; background: var(--border); margin-inline: 10px }
 .tools {
@@ -70,15 +71,18 @@
   border-bottom: 1px solid var(--border);
   padding: 8px 16px 14px;
 }
-@media (max-width: 450px) {
+@media (max-width: 640px) {
   .bar { font-size: 13px; gap: 2px }
   .bar button { gap: 5px; padding-inline: 7px }
   .reference { min-width: 52px }
   .divider { margin-inline: 4px }
 }
+@media (max-width: 540px) {
+  .bar button span, .bar button[aria-expanded] > svg:first-child { display: none }
+  .bar :global(.ayah-study-actions)::before {margin-inline:3px}
+}
 @media (max-width: 350px) {
   .bar button { min-width: 38px; padding-inline: 5px }
-  .bar button[aria-expanded] > svg:first-child { display: none }
 }
 .heading { display: flex; align-items:center; gap: 8px; flex: 1 0 auto }
 .tools :global(.ayah-study) { margin-top: 8px; padding-top: 6px }

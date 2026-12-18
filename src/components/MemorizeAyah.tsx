@@ -2,7 +2,7 @@
 
 import { createPortal } from 'react-dom'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Eye, EyeOff, Info, Maximize2, X } from 'lucide-react'
+import { ArrowRight, Languages, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Eye, EyeOff, Info, Maximize2, X } from 'lucide-react'
 import { adjacentVerse } from '@/lib/recitationControls'
 import { hasStudyData, loadStudyChapter, studyFor, wordExcerpt, wordMeanings, type Study } from '@/lib/hifdh'
 import type { TajweedWord } from '@/lib/tajweedService'
@@ -12,7 +12,6 @@ import { alignReaderText } from '@/lib/readerAlignment'
 import styles from './MemorizeAyah.module.css'
 
 interface Props {
-  studyActions?: React.ReactNode
   inline?: { controls: HTMLElement; marker: React.ReactNode }
   id: string
   surah: number
@@ -65,7 +64,7 @@ export default function MemorizeAyah(props: Props) {
 }
 
 function Practice({ surah, ayah, text, words, arabicSize, englishSize, translation, initiallyHidden,
-  inline, navigate, study, loading, id, studyActions, close }: Props & { study: Study | null; loading: boolean }) {
+  inline, navigate, study, loading, id, close }: Props & { study: Study | null; loading: boolean }) {
   const [step, setStep] = useState(0)
   const [whole, setWhole] = useState(initiallyHidden)
   const [selected, setSelected] = useState(0)
@@ -293,7 +292,7 @@ function Practice({ surah, ayah, text, words, arabicSize, englishSize, translati
           {entry && !hidden && <button className={styles.words} ref={wordsButton}
             aria-label="Word meanings" aria-expanded={expanded} aria-controls={id+'-words'}
             onClick={() => toggleDrawer('words')}>
-            <BookOpen/><span className={styles.long}>Word meanings</span><span className={styles.short}>Words</span>
+            <Languages/><span className={styles.long}>Word meanings</span><span className={styles.short}>Words</span>
           </button>}
           {!loading && <button className={styles.hide}
             aria-label={(hidden ? 'Show' : 'Hide') + (phrase && multiple ? ' phrase' : ' Arabic')}
@@ -304,7 +303,7 @@ function Practice({ surah, ayah, text, words, arabicSize, englishSize, translati
             }}>
             {hidden ? <Eye/> : <EyeOff/>}{hidden ? 'Show' : 'Hide'}
           </button>}
-          {(entry || studyActions) && <button ref={moreButton} aria-label="More options"
+          {entry && <button ref={moreButton} aria-label="More options"
             aria-expanded={more} aria-controls={id+'-more'} onClick={() => toggleDrawer('more')}>
             <Ellipsis/>
           </button>}
@@ -319,7 +318,6 @@ function Practice({ surah, ayah, text, words, arabicSize, englishSize, translati
 
     {more && <div ref={details} id={id+'-more'} className={styles.options}>
       <div className={styles.tools}>
-        {studyActions}
         {multiple && <button onClick={toggleWhole}><Maximize2/>{whole ? 'Back to phrases' : 'Full ayah'}</button>}
         {multiple && !whole && nextAyah && <button onClick={nextAyah}><ArrowRight/>Next ayah</button>}
       </div>

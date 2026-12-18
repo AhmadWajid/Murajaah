@@ -932,6 +932,11 @@ button:not(:disabled) { cursor:pointer }
 .ayah-controls {container-type:inline-size}
 .ayah-quick, .ayah-study { display:flex; align-items:center; gap:2px; color:var(--muted-foreground) }
 .ayah-quick { margin-left:auto }
+.ayah-study-actions { display:flex; align-items:center; gap:2px }
+.ayah-study-actions::before {
+  content:""; height:18px; border-inline-start:1px solid var(--border); margin-inline:6px;
+}
+.ayah-study-actions svg { color:var(--primary) }
 .ayah-quick button, .ayah-study button {
   display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px; min-width:44px;
   padding:0 10px; font-size:13px; font-weight:550; border-radius:10px;
@@ -963,6 +968,10 @@ button:not(:disabled) { cursor:pointer }
   .ayah-study { gap:2px; margin-top:14px; padding-top:8px }
   .ayah-study button { flex:1; padding-inline:4px; font-size:12px; gap:5px }
   .ayah-study:has(.finish-review) button {flex-direction:column; min-height:52px}
+}
+@container (max-width: 410px) {
+  .ayah-quick button span { display:none }
+  .ayah-study-actions::before { margin-inline:3px }
 }
 @container (max-width: 335px) {
   .ayah-study button {flex-direction:column; min-height:52px; gap:4px}
