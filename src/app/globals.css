@@ -930,13 +930,17 @@ button:not(:disabled) { cursor:pointer }
 .reader-tool:focus-visible, .reader-options :focus-visible { outline:2px solid var(--ring); outline-offset:1px }
 .reader-options input[type=search]:focus-visible {outline:none}
 .ayah-controls {container-type:inline-size}
-.ayah-quick, .ayah-study { display:flex; align-items:center; gap:2px; color:var(--muted-foreground) }
-.ayah-quick { margin-left:auto }
-.ayah-study-actions { display:flex; align-items:center; gap:2px }
-.ayah-study-actions::before {
-  content:""; height:18px; border-inline-start:1px solid var(--border); margin-inline:6px;
+.ayah-quick, .ayah-study, .ayah-icons, .ayah-study-actions {
+  display:flex; align-items:center; color:var(--muted-foreground);
 }
+.ayah-quick { margin-left:auto; gap:6px; flex:none }
+.ayah-icons:empty, .ayah-icons > button span, .ayah-study-actions span { display:none }
+.ayah-header .ayah-study-actions span { display:inline }
+.ayah-quick svg { width:18px; height:18px; flex:none }
 .ayah-study-actions svg { color:var(--primary) }
+.ayah-icons .ayah-study-actions::before, .ayah-icons .ayah-study-actions:not(:last-child)::after {
+  content:""; height:18px; border-inline-start:1px solid var(--border); margin-inline:5px;
+}
 .ayah-quick button, .ayah-study button {
   display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px; min-width:44px;
   padding:0 10px; font-size:13px; font-weight:550; border-radius:10px;
@@ -944,37 +948,53 @@ button:not(:disabled) { cursor:pointer }
 }
 .ayah-quick button[aria-pressed=true] { background:var(--secondary); color:var(--primary) }
 .ayah-quick [data-flag][aria-pressed=true] {color:var(--warning);background:color-mix(in srgb,var(--warning) 9%,transparent)}
-.ayah-study {
-  gap:8px;
-  margin-top:18px;
-  padding-top:10px;
-  border-top:1px solid var(--border);
-}
-.ayah-study button { padding-inline:14px }
+button[data-start-practice] { background:var(--secondary); color:var(--primary); font-weight:600 }
+button[data-start-practice][aria-expanded=true] { background:var(--primary); color:var(--primary-foreground) }
+.ayah-quick [data-start-practice] {min-width:114px}
+.ayah-quick :disabled { opacity:.5 }
+.ayah-study {margin-top:14px}
+.ayah-study .finish-review {margin-left:auto; background:var(--primary); color:var(--primary-foreground); padding-inline:14px}
 @media (hover: hover) {
-  .ayah-quick button:not([aria-pressed=true]):hover, .ayah-study button:not(.finish-review):enabled:hover {
-    color:var(--foreground);
-    background:color-mix(in srgb,var(--foreground) 5%,var(--card));
+  .ayah-quick button:enabled:not([aria-pressed=true]):not([data-start-practice]):hover {
+    color:var(--foreground); background:color-mix(in srgb,var(--foreground) 7%,var(--card));
   }
+  button[data-start-practice]:enabled:hover {box-shadow:inset 0 0 0 1px var(--primary)}
 }
-.ayah-study button:not(.finish-review):active {background:var(--muted)}
-.ayah-study button:disabled {opacity:.5}
-.ayah-study .finish-review {margin-left:auto; background:var(--primary); color:var(--primary-foreground)}
 .ayah-controls :is(button,[role=button]):focus-visible {outline:2px solid var(--ring);outline-offset:1px}
-@container (max-width: 475px) {
-  .ayah-quick { gap:0 }
-  .ayah-quick button { padding-inline:5px; font-size:12px; gap:4px }
-  .ayah-quick button[data-flag] span { display:none }
-  .ayah-study { gap:2px; margin-top:14px; padding-top:8px }
-  .ayah-study button { flex:1; padding-inline:4px; font-size:12px; gap:5px }
-  .ayah-study:has(.finish-review) button {flex-direction:column; min-height:52px}
+/* Keep all six actions in one row. The available card width changes with
+   the reader sidebar, iPad split view and the review panel. */
+@container (max-width: 610px) {
+  .ayah-header .ayah-quick {gap:4px}
+  .ayah-header .ayah-quick button {padding-inline:6px;gap:5px}
+  .ayah-icons .ayah-study-actions::before, .ayah-icons .ayah-study-actions:not(:last-child)::after {margin-inline:3px}
+  .ayah-header .ayah-reference {padding-right:0}
 }
-@container (max-width: 410px) {
-  .ayah-quick button span { display:none }
-  .ayah-study-actions::before { margin-inline:3px }
+@container (max-width: 545px) {
+  .ayah-header .ayah-quick {gap:5px}
+  .ayah-header .ayah-quick button {flex-direction:column;gap:4px;padding-inline:6px;font-size:11px;line-height:1.15;min-height:48px}
+  .ayah-header .ayah-icons > button span {display:inline}
+  .ayah-header [data-start-practice] {min-width:66px}
+  .ayah-icons .ayah-study-actions::before, .ayah-icons .ayah-study-actions:not(:last-child)::after {display:none}
 }
-@container (max-width: 335px) {
-  .ayah-study button {flex-direction:column; min-height:52px; gap:4px}
+@container (max-width: 420px) {
+  .ayah-header {margin-inline:-8px}
+  .ayah-header .ayah-reference {flex-direction:column;justify-content:center;gap:1px;min-width:40px}
+  .ayah-reference > :first-child {width:28px;height:28px}
+  .ayah-reference > span:last-child {font-size:11px;line-height:1.2}
+  .ayah-header .ayah-quick {gap:2px}
+  .ayah-header .ayah-quick button {padding-inline:4px}
+  .ayah-header [data-start-practice] {min-width:62px}
+}
+@container (max-width: 323px) {
+  .ayah-header .ayah-quick {gap:0}
+  .ayah-header .ayah-quick button {padding-inline:2px;min-width:40px;font-size:10.5px}
+  .ayah-header .ayah-quick [data-start-practice] {min-width:58px}
+}
+@container (max-width: 291px) {
+  .ayah-reference > span:last-child {display:none}
+  .ayah-header .ayah-reference {min-width:32px}
+  .ayah-header .ayah-quick button {min-width:35px;font-size:10px}
+  .ayah-header .ayah-quick [data-start-practice] {min-width:54px}
 }
 @media (max-width: 740px) {
   .reader-options {top:calc(100% + 7px); max-height:calc(100dvh - 140px - var(--player-height))}

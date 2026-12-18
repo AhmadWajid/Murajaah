@@ -18,36 +18,36 @@
   padding-block: 4px;
 }
 .translation > div { margin-top: 0 }
-.translation + .guide { position: static }
 .arabic {text-align:right}
 .arabic [data-phrase],.arabic :global(.reader-word)[aria-pressed=true] {
   background:var(--phrase-fill);box-shadow:0 0 0 2px var(--phrase-fill);
 }
 .arabic :global(.reader-word)[aria-pressed=true] {background:var(--focus-fill);box-shadow:0 0 0 2px var(--focus-fill)}
 .arabic [aria-hidden=true] {user-select:none}
-.bar,.steps,.tools,.recall {
+.bar,.steps,.recall {
   display:flex;align-items:center;gap:6px;flex-wrap:wrap;
   font-size:13px;font-weight:550;line-height:1.4;
 }
 .guide {margin:6px -6px -6px;padding-top:4px;min-height:42px}
 @media (min-height:560px) {
-  .guide {position:sticky;bottom:var(--player-height,0px);background:var(--card)}
+  .panel[tabindex] .guide {position:sticky;bottom:var(--player-height,0px);background:var(--card);z-index:1}
 }
 .panel[tabindex] .guide {margin:18px 0 0;padding-top:10px;border-top:1px solid var(--border)}
 .panel[tabindex] .bar button {min-height:44px}
 @container (max-width:475px) {
   .panel[tabindex] .guide {margin-top:14px;padding-top:8px}
 }
-.bar {color:var(--muted-foreground)}
-.steps,.bar > [role=status] {margin-right:auto}
+.bar {justify-content:center;color:var(--muted-foreground)}
+.bar:has(.steps:empty) {display:none}
 .steps {color:var(--primary);gap:2px;font-variant-numeric:tabular-nums}
-.bar button,.tools button,.recall button,.connection,.sources > summary {
+.bar button,.recall button,.connection,.sources > summary {
   display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:8px;
   min-height:38px;padding:0 8px;
 }
-.bar button {min-width:36px}
-.short {display:none}
-.bar [aria-expanded=true] {background:var(--secondary);color:var(--primary)}
+.bar button {min-width:44px}
+.publisher {display:inline-flex;align-items:center;gap:3px;border-radius:4px}
+.publisher svg {width:13px;height:13px}
+.publisher[aria-expanded=true] svg {transform:rotate(180deg)}
 .context summary {color:var(--primary);padding:3px 0}
 .bar button:disabled {opacity:.35;cursor:default}
 .panel button:not(:disabled):hover,.sources > summary:hover {background:var(--secondary);color:var(--primary)}
@@ -72,13 +72,12 @@
 .gloss small {display:block;color:var(--muted-foreground);font-size:12px;font-weight:400}
 .gloss a:hover {text-decoration:underline;text-underline-offset:3px}
 .wordNav {display:flex;flex-shrink:0;color:var(--primary)}
-.wordNav button {display:grid;place-items:center;width:36px;height:40px;border-radius:8px}
+.wordNav button {display:grid;place-items:center;width:44px;height:44px;border-radius:8px}
 .wordNav button:disabled {opacity:.35;cursor:default}
 .recall {color:var(--muted-foreground);justify-content:space-between;margin-top:10px}
 .recall button {background:var(--secondary);color:var(--primary);padding:0 12px}
-.tools {gap:12px;margin:2px -5px 0}
-.tools button {padding:0 5px;color:var(--muted-foreground)}
-.options {margin-top:12px}
+.options {max-height:24dvh;overflow:auto;padding:6px;font-size:13px}
+.options > a {color:var(--primary);text-decoration:underline}
 .sources > summary {padding:0 6px;margin-left:-6px;font-weight:550;list-style:none}
 .sources > summary::-webkit-details-marker {display:none}
 .sources[open] > summary svg:last-child {transform:rotate(180deg)}
@@ -94,16 +93,6 @@
 .quote {text-align:right;border-inline:0 solid var(--border);border-inline-end-width:3px}
 .quote p {font:20px/1.8 "Geeza Pro","Noto Naskh Arabic",serif}
 @container (max-width:470px) {
-  .long,.words svg {display:none}
-  .short {display:inline}
-  .bar,.steps {gap:1px;font-size:12px}
-  .bar button {min-width:34px;min-height:40px;padding:0 5px;gap:4px}
   .gloss {gap:8px;font-size:14px}
-  .wordNav button {width:32px}
-  .tools {gap:4px}
-}
-@container (max-width:320px) {
-  .hide svg {display:none}
-  .bar button {padding:0 4px;min-width:32px}
-  .tools {font-size:12px;gap:1px}
+  .wordNav button {width:38px}
 }

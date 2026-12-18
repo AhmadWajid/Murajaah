@@ -350,7 +350,12 @@ function QuranPageContent() {
 
   useLayoutEffect(() => {
     if (loading || pageData?.number !== currentPage || !target) return;
-    const frame = requestAnimationFrame(() => {
+    let cancelled = false;
+    let timer: number | undefined;
+    function positionAyah() {
+      if (cancelled || !target) return;
+      cancelled = true;
+      window.clearTimeout(timer);
       const el = document.getElementById(`ayah-${target.surah}-${target.ayah}`);
       if (target.top || !el) {
         window.scrollTo(0, 0);
@@ -366,8 +371,22 @@ function QuranPageContent() {
       setCurrentSurah(target.surah);
       setCurrentAyah(target.ayah);
       setTarget(null);
+    }
+    const frame = requestAnimationFrame(() => {
+      // The Quran font can change the line count above a deep link. Let
+      // layout settle before positioning the verse under the sticky header.
+      if (target.top || readingLayout !== 'verse' || document.fonts.status === 'loaded') {
+        positionAyah();
+        return;
+      }
+      timer = window.setTimeout(positionAyah, 300);
+      void document.fonts.ready.then(positionAyah);
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      cancelAnimationFrame(frame);
+    };
   }, [loading, target, currentPage, pageData, practice, readingLayout]);
 
   // Follow the verse nearest the top of the reading area as the reader scrolls.

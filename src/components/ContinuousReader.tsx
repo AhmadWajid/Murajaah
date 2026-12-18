@@ -7,7 +7,7 @@ import Link from 'next/link'
 import { pageCount } from '@/lib/readerIndex'
 import type { ReaderPage } from '@/lib/readerPage'
 import type { QuranContentProps } from './QuranContent'
-import MemorizeAyah from './MemorizeAyah'
+import MemorizeAyah, { MemorizeToggle } from './MemorizeAyah'
 import { formatTranslation } from './AyahTranslation'
 import AyahCard from './AyahCard'
 import { AyahStudyActions } from './useAyahStudy'
@@ -27,6 +27,7 @@ export default function ContinuousReader(props: QuranContentProps) {
     ? [pageData, previousPageData].sort((a,b) => a.number - b.number) : [pageData]
   const practice = useContext(MemorizeContext)
   const dock = useRef<HTMLDivElement>(null)
+  const practiceButton = useRef<HTMLButtonElement>(null)
   const studyButton = useRef<HTMLButtonElement>(null)
   const {studyOpen, onStudyChange} = props
   const panel = useRef<HTMLElement>(null)
@@ -50,7 +51,8 @@ export default function ContinuousReader(props: QuranContentProps) {
   function close() {
     onStudyChange(false)
     practice?.setActive(null)
-    studyButton.current?.focus({preventScroll:true})
+    const trigger = practicing ? practiceButton : studyButton
+    trigger.current?.focus({preventScroll:true})
   }
 
   useEffect(() => {
@@ -83,7 +85,7 @@ export default function ContinuousReader(props: QuranContentProps) {
       top: offset,
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
     })
-  }, [active, expanded, practiceControls])
+  }, [active, expanded, practicing, practiceControls])
 
   function focusVerse(verse: Verse) {
     if (practice?.active) practice.setActive(verse.surah+':'+verse.ayah)
@@ -218,13 +220,21 @@ export default function ContinuousReader(props: QuranContentProps) {
         </button>
         {detail && position && <AyahStudyActions key={active} {...position} text={detail.text} translation={translation}
           wordTranslations={props.showWordByWordTooltip ? props.wordByWordData : undefined}/>}
-        <button ref={studyButton} aria-label="Study" aria-expanded={expanded} aria-controls={practicing ? 'practice-controls' : expanded ? 'ayah-tools' : undefined}
+        {practice && active && <MemorizeToggle ref={practiceButton} verse={active} active={practicing}
+          controls="practice-ayah" disabled={!position || concealed(active)} onClick={() => {
+            if (practicing) return close()
+            revealOnChange.current = true
+            onStudyChange(false)
+            practice.setActive(active)
+          }}/>}
+        <button ref={studyButton} aria-label="Study" aria-expanded={expanded && !practicing} aria-controls={expanded && !practicing ? 'ayah-tools' : undefined}
           disabled={!position} onClick={() => {
-            if (expanded) return close()
+            if (expanded && !practicing) return close()
+            if (practicing) practice?.setActive(null)
             revealOnChange.current = true
             onStudyChange(true)
           }}>
-          <BookOpen size={17}/><span>Study</span>{expanded ? <ChevronDown size={15}/> : <ChevronUp size={15}/>}
+          <BookOpen size={17}/><span>Study</span>{expanded && !practicing ? <ChevronDown size={15}/> : <ChevronUp size={15}/>}
         </button>
       </div>
     </div>

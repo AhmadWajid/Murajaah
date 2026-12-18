@@ -3,12 +3,12 @@
 import { useState, useEffect, useLayoutEffect, useId, useContext, useRef } from 'react';
 import { MemorizeContext } from './MemorizeContext';
 import AyahTranslation, { formatTranslation } from './AyahTranslation';
-import MemorizeAyah from './MemorizeAyah';
+import MemorizeAyah, { MemorizeToggle } from './MemorizeAyah';
 import { MistakeData } from '@/lib/storageService';
 import { TajweedAyahText } from './TajweedAyahText';
 import { useAyahStudy } from './useAyahStudy';
 import ReviewRatingDialog from './ReviewRatingDialog';
-import { Play, Pause, Bookmark, Flag, CircleCheck, BookOpenCheck } from 'lucide-react';
+import { Play, Pause, Bookmark, Flag, CircleCheck } from 'lucide-react';
 
 const VerseStarMedallion = ({ num, className }: { num: number; className?: string }) => (
   <svg
@@ -353,37 +353,28 @@ export default function AyahCard({
         {isCurrentlyPlaying ? <Pause size={16}/> : <Play size={16}/>}
         <span>{isCurrentlyPlaying ? 'Pause' : 'Listen'}</span>
       </button>}
-      {!toolsHeader && study.actions}
-      {onToggleAyahBookmark && (
-        <button type="button" aria-pressed={isAyahBookmarked}
-          title={isAyahBookmarked ? 'Remove bookmark' : 'Bookmark this ayah'}
-          aria-label={isAyahBookmarked ? 'Remove bookmark' : 'Bookmark this ayah'} onClick={onToggleAyahBookmark}>
-          <Bookmark size={18} fill={isAyahBookmarked ? 'currentColor' : 'none'}/>
-        </button>
-      )}
-      {onToggleMistake && (
-        <button type="button" data-flag aria-pressed={!!hasMistake} title={hasMistake ? 'Remove mistake' : 'Mark as mistake'}
-          aria-label={hasMistake ? 'Remove mistake' : 'Mark as mistake'}
-          onClick={handleMistakeToggle} disabled={isMistakeLoading}>
-          <Flag size={17} fill={hasMistake ? 'currentColor' : 'none'}/>
-          <span>{hasMistake ? 'Marked' : 'Mistake'}</span>
-        </button>
-      )}
-    </div>
-  );
-
-  const studyBar = !practicing && (practice || (reviewItem && onReviewComplete)) && (
-    <div className="ayah-study" role="group" aria-label={`Study ${mistakeKey}`}>
-      {practice && <button ref={practiceButton} data-start-practice type="button"
-        disabled={!!shouldShowHidden} aria-label={`Memorize ${mistakeKey}`}
-        onClick={() => practice.setActive(mistakeKey)}>
-        <BookOpenCheck size={17}/>Memorize
-      </button>}
-      {reviewItem && onReviewComplete && (
-        <button type="button" className="finish-review" aria-label="Finish review" onClick={() => setShowReviewRatingDropdown(true)}>
-          <CircleCheck size={18}/>Finish
-        </button>
-      )}
+      <div className="ayah-icons" role="group" aria-label="Study and marking tools">
+        {!toolsHeader && study.actions}
+        {onToggleAyahBookmark && (
+          <button type="button" aria-pressed={isAyahBookmarked}
+            title={isAyahBookmarked ? 'Remove bookmark' : 'Bookmark this ayah'}
+            aria-label={isAyahBookmarked ? 'Remove bookmark' : 'Bookmark this ayah'} onClick={onToggleAyahBookmark}>
+            <Bookmark size={18} fill={isAyahBookmarked ? 'currentColor' : 'none'}/>
+            <span>{isAyahBookmarked ? 'Saved' : 'Save'}</span>
+          </button>
+        )}
+        {onToggleMistake && (
+          <button type="button" data-flag aria-pressed={!!hasMistake} title={hasMistake ? 'Remove mistake' : 'Mark as mistake'}
+            aria-label={hasMistake ? 'Remove mistake' : 'Mark as mistake'}
+            onClick={handleMistakeToggle} disabled={isMistakeLoading}>
+            <Flag size={17} fill={hasMistake ? 'currentColor' : 'none'}/>
+            <span>Flag</span>
+          </button>
+        )}
+      </div>
+      {!toolsHeader && practice && <MemorizeToggle ref={practiceButton} verse={mistakeKey}
+        active={practicing} controls={practiceId} disabled={!!shouldShowHidden && !practicing}
+        onClick={() => practicing ? closePractice() : practice.setActive(mistakeKey)} />}
     </div>
   );
 
@@ -424,7 +415,13 @@ export default function AyahCard({
     {/* English Translation */}
     {readerTranslation && !practicing &&
       <AyahTranslation size={translationFontSize}>{readerTranslation}</AyahTranslation>}
-    {studyBar}
+    {!practicing && reviewItem && onReviewComplete && (
+      <div className="ayah-study">
+        <button type="button" className="finish-review" aria-label="Finish review" onClick={() => setShowReviewRatingDropdown(true)}>
+          <CircleCheck size={18}/>Finish
+        </button>
+      </div>
+    )}
   </>;
 
   const hasSajdah = !!ayah.sajdah || (surahNumber === 32 && ayahNumber === 15);
@@ -650,9 +647,9 @@ export default function AyahCard({
       >
         <div className="ayah-controls relative z-10 w-full">
           {/* Header row: badge and actions */}
-          <div className="flex flex-wrap items-center justify-between gap-y-1 mb-2">
-            <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-              <button type="button" className="flex items-center min-h-11 pr-2 gap-1.5 rounded-lg hover:bg-secondary aria-pressed:bg-secondary"
+          <div className="ayah-header flex items-center mb-2">
+            <div className="ayah-meta flex min-w-0 items-center gap-2 sm:gap-3 flex-wrap">
+              <button type="button" className="ayah-reference flex items-center min-h-11 pr-2 gap-1.5 rounded-lg hover:bg-secondary aria-pressed:bg-secondary"
                 title={isSelected ? 'Deselect this ayah' : 'Select for review'}
                 aria-label={`Select ayah ${surahNumber}:${ayahNumber} for review`} aria-pressed={isSelected}
                 onClick={e => {e.stopPropagation(); onAyahClick(ayahNumber)}}>
