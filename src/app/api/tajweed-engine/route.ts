@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
         if (![surah, start, end].every(Number.isInteger) || !validateAyahRange(surah, start, end)) {
           return NextResponse.json({ error: 'Invalid passage' }, { status: 400 })
         }
-        const verses = generateAyahList(surah, start, end).map(ayah => ({ ayah, text: getAyahText(surah, ayah) }))
+        const verses = generateAyahList(surah, start, end).map(ayah => ({ ayah, ...getAyahTajweed(surah, ayah) }))
         return NextResponse.json(verses)
       }
       case 'page': {

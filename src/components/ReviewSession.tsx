@@ -11,6 +11,7 @@ import { getTodayISODate } from '@/lib/utils'
 import { getDueItems, type MemorizationItem } from '@/lib/spacedRepetition'
 import { resolveReciterId } from '@/lib/recitations'
 import type { Verse } from '@/lib/recitationControls'
+import { TajweedAyahText } from './TajweedAyahText'
 import styles from './ReviewSession.module.css'
 import passage from './PassageText.module.css'
 import LoadingPlaceholder from './LoadingPlaceholder'
@@ -64,7 +65,6 @@ function Passage({item, items, next, verses, mistakes: initialMistakes, fontSize
   const { surah, ayahStart, ayahEnd } = item
   const [active, setActive] = useState(ayahStart)
   const [hidden, setHidden] = useState(false)
-  const [revealed, setRevealed] = useState<number>()
   const [mistakes, setMistakes] = useState(initialMistakes)
   const [marking, setMarking] = useState(false)
   const [markError, setMarkError] = useState(false)
@@ -110,21 +110,26 @@ function Passage({item, items, next, verses, mistakes: initialMistakes, fontSize
   function move(ayah: number) {
     if (ayah < ayahStart || ayah > ayahEnd) return
     setActive(ayah)
-    setRevealed(undefined)
     if (track && track.ayah !== ayah) setTrack(null)
   }
 
   function follow(verse: Verse) {
-    if (verse.ayah !== active) setRevealed(undefined)
     setActive(verse.ayah)
     setTrack(verse)
     setPaused(false)
   }
 
   useEffect(() => {
-    if (rating || completed || track) return
+    if (rating || completed) return
     function keyboard(e: KeyboardEvent) {
-      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.target instanceof HTMLSelectElement) return
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey ||
+        (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable], [role="slider"]'))) return
+      if (e.key.toLowerCase() === 'n') {
+        e.preventDefault()
+        setHidden(value => !value)
+        return
+      }
+      if (track) return
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault()
         const target = active + (e.key === 'ArrowLeft' ? -1 : 1)
@@ -198,32 +203,20 @@ function Passage({item, items, next, verses, mistakes: initialMistakes, fontSize
       }}>
       <PassageHeading surah={surah}/>
       {full ? <div ref={lines} dir="rtl" lang="ar" className={passage.text} style={{fontSize}}>
-        {verses.map(({ayah,text}) => {
-          const covered = hidden && revealed !== ayah
-          function select() {
-            move(ayah)
-            if (hidden && covered) setRevealed(ayah)
-          }
-          return <Fragment key={ayah}>
-            <span role="button" tabIndex={ayah === active ? 0 : -1} aria-current={active === ayah ? 'step' : undefined}
-              aria-label={covered ? 'Reveal ayah '+ayah : undefined} data-covered={covered}
-              className={passage.ayah} onClick={select} onKeyDown={e => {
-                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select() }
-              }}>
-              <span className={'font-arabic '+passage.words} aria-hidden={covered}>{text}</span>{'\u2060'}
-              <AyahMarker ayah={ayah} marked={!!mistakes[surah+':'+ayah]}/>
-            </span>{' '}
-          </Fragment>
-        })}
+        {verses.map(({ayah,text,words}) => <Fragment key={ayah}>
+          <span className={passage.ayah} aria-current={ayah === active ? 'step' : undefined} onClick={() => move(ayah)}>
+            <TajweedAyahText ayahText={text} words={words} surahNumber={surah} ayahNumber={ayah}
+              arabicFontSize={fontSize} displayMode="inline" hideWords={hidden} hideWordsDelay={500}
+              endMarker={<AyahMarker ayah={ayah} marked={!!mistakes[surah+':'+ayah]}/>}/>
+          </span>{' '}
+        </Fragment>)}
       </div> : <div className={styles.focus} aria-live="polite" aria-atomic="true">
-        {hidden && revealed !== active ?
-          <button className={styles.reveal} onClick={() => setRevealed(active)}>
-            <Eye size={20}/> Reveal ayah {active}
-          </button> :
-          <p key={active} className={styles.verse} lang="ar" dir="rtl" style={{fontSize}}>
-            <span className="font-arabic">{verses[position].text}</span>{'\u2060'}
-            <AyahMarker ayah={active} marked={marked}/>
-          </p>}
+        <p key={active} className={styles.verse} lang="ar" dir="rtl" style={{fontSize}}>
+          <TajweedAyahText ayahText={verses[position].text} words={verses[position].words}
+            surahNumber={surah} ayahNumber={active} arabicFontSize={fontSize}
+            hideWords={hidden} hideWordsDelay={500}
+            endMarker={<AyahMarker ayah={active} marked={marked}/>}/>
+        </p>
       </div>}
       {full && !last && <div className="flex justify-center pb-8">
         <Button variant="outline" size="xl" onClick={finish}><Check/>Finish review</Button>
@@ -239,7 +232,7 @@ function Passage({item, items, next, verses, mistakes: initialMistakes, fontSize
         <button onClick={() => track ? setPaused(!paused) : follow({surah, ayah:active})}>
           {track && !paused ? <><Pause size={17}/>Pause</> : <><Play size={17}/>Listen</>}
         </button>
-        <button aria-pressed={hidden} onClick={() => {setHidden(!hidden); setRevealed(undefined)}}>
+        <button aria-pressed={hidden} onClick={() => setHidden(!hidden)}>
           {hidden ? <><Eye size={17}/>End recall</> : <><EyeOff size={17}/>Hide text</>}
         </button>
         <button aria-pressed={marked} data-marked={marked}

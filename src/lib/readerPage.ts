@@ -43,7 +43,7 @@ export function withTranslation(page: ReaderPage, text: Map<number, string>): Re
   return { ...page, ayahs: page.ayahs.map(a => ({...a, translation: text.get(a.number) ?? ''})) }
 }
 
-type Line = { ayah: number; text: string }
+type Line = { ayah: number; text: string; words: TajweedWord[] }
 const passages = new Map<string, Promise<Line[]>>()
 
 // Only the public Arabic text is cached. Review history stays in account storage.
