@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react'
+import { markedWords, type MistakeData } from '@/lib/mistakes'
 import { ReadingWord } from './ColoredText'
 import { useTajweedFocus } from './TajweedFocus'
 import { getTajweedWords, type TajweedWord } from '@/lib/tajweedService'
@@ -25,7 +26,7 @@ interface TajweedAyahTextProps {
   disableTajweedColors?: boolean;
   displayMode?: 'block' | 'inline';
   useV4Tajweed?: boolean;
-  mistakeWords?: number[];
+  mistake?: MistakeData | boolean;
   hideMistake?: boolean;
   onRevealWord?: () => void;
 }
@@ -42,11 +43,13 @@ export function TajweedAyahText({
   words, endMarker, ayahText, surahNumber, ayahNumber, className = '', arabicFontSize = 24,
   hideWords = false, hideWordsDelay = 500,
   disableTajweedColors = false, displayMode = 'block',
-  mistakeWords, hideMistake = false, onRevealWord, onStudyWord, practice,
+  mistake, hideMistake = false, onRevealWord, onStudyWord, practice,
 }: TajweedAyahTextProps) {
   const { topic } = useTajweedFocus()
   const [fetched, setFetched] = useState<TajweedWord[]>([])
   const tajweedWords = words ?? fetched
+  const mistakeWords = markedWords(mistake)
+  const highlightWhole = !!mistake && (hideWords || hideMistake) && !mistakeWords
   const [visible, setVisible] = useState<Set<number>>(new Set())
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>())
 
@@ -67,7 +70,7 @@ export function TajweedAyahText({
       pending.forEach(clearTimeout)
       pending.clear()
     }
-  }, [hideWords, hideMistake, mistakeWords, surahNumber, ayahNumber])
+  }, [hideWords, hideMistake, mistake, surahNumber, ayahNumber])
 
   function reveal(i: number) {
     clearTimeout(timers.current.get(i))
@@ -91,11 +94,9 @@ export function TajweedAyahText({
         const position = i + (tajweedWords[0].text === '۞' ? 0 : 1)
         const inRange = practice && position >= practice.start && position <= practice.end
         const masked = inRange && practice.revealed !== null && position - practice.start >= practice.revealed
-        const marked = mistakeWords?.includes(word.word)
-        const concealMistake = hideMistake && (!mistakeWords || marked)
-        const covered = hideWords || concealMistake
+        const marked = highlightWhole || mistakeWords?.includes(word.word)
+        const covered = hideWords || (hideMistake && marked)
         const hidden = masked || (covered && !visible.has(i))
-        const hideBoxColor = concealMistake ? 'var(--warning)' : 'var(--border)'
         const interactive = !symbol && !!(onStudyWord || covered) && (practice?.revealed == null || !!masked)
         function activate() {
           if (!interactive) return
@@ -107,7 +108,7 @@ export function TajweedAyahText({
         }
         const content = <span className="reader-word" role={interactive ? 'button' : undefined}
             tabIndex={interactive ? 0 : undefined}
-            data-mistake={marked && !hidden || undefined}
+            data-mistake={marked || undefined}
             data-phrase={inRange && practice.highlight || undefined}
             aria-pressed={practice && interactive && practice.revealed === null ? !!practice.selected && position >= practice.selected.start && position <= practice.selected.end : undefined}
             aria-label={hidden ? 'Reveal word' : undefined}
@@ -120,7 +121,7 @@ export function TajweedAyahText({
             onKeyDown={e => {
               if (interactive && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); activate() }
             }}
-            style={hidden ? {outline: '1px dashed ' + hideBoxColor, borderRadius:4} : undefined}>
+            style={hidden && !marked ? {outline: '1px dashed var(--border)'} : undefined}>
             <span data-quran-word="" aria-hidden={hidden || undefined} style={{opacity: hidden ? 0 : 1}}>
               {disableTajweedColors ? word.text : <ReadingWord text={word.text} marks={wordMarks(word, topic)} />}
             </span>

@@ -360,7 +360,7 @@ export default function AyahCard({
         ayahText={ayah.text}
         words={ayah.words}
         onStudyWord={study.openWord}
-        mistakeWords={mistakeWords}
+        mistake={mistakes[mistakeKey]}
         hideMistake={shouldShowHidden}
         surahNumber={surahNumber}
         ayahNumber={ayahNumber}

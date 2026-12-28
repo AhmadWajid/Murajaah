@@ -12,7 +12,6 @@ import { getDueItems, type MemorizationItem } from '@/lib/spacedRepetition'
 import { resolveReciterId } from '@/lib/recitations'
 import type { Verse } from '@/lib/recitationControls'
 import MistakeButton from './MistakeButton'
-import { markedWords } from '@/lib/mistakes'
 import { TajweedAyahText } from './TajweedAyahText'
 import styles from './ReviewSession.module.css'
 import passage from './PassageText.module.css'
@@ -199,7 +198,7 @@ function Passage({item, items, next, verses, mistakes: initialMistakes, fontSize
           <span className={passage.ayah} aria-current={ayah === active ? 'step' : undefined} onClick={() => move(ayah)}>
             <TajweedAyahText ayahText={text} words={words} surahNumber={surah} ayahNumber={ayah}
               arabicFontSize={fontSize} displayMode="inline" hideWords={hidden} hideWordsDelay={500}
-              mistakeWords={markedWords(mistakes[surah+':'+ayah])} onRevealWord={() => move(ayah)}
+              mistake={mistakes[surah+':'+ayah]} onRevealWord={() => move(ayah)}
               endMarker={<AyahMarker ayah={ayah} marked={!!mistakes[surah+':'+ayah]}/>}/>
           </span>{' '}
         </Fragment>)}
@@ -208,7 +207,7 @@ function Passage({item, items, next, verses, mistakes: initialMistakes, fontSize
           <TajweedAyahText ayahText={verses[position].text} words={verses[position].words}
             surahNumber={surah} ayahNumber={active} arabicFontSize={fontSize}
             hideWords={hidden} hideWordsDelay={500}
-            mistakeWords={markedWords(mistake)} endMarker={<AyahMarker ayah={active} marked={!!mistake}/>}/>
+            mistake={mistake} endMarker={<AyahMarker ayah={active} marked={!!mistake}/>}/>
         </p>
       </div>}
       {full && !last && <div className="flex justify-center pb-8">
