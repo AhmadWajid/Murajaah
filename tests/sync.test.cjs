@@ -43,3 +43,20 @@ test('database passage IDs remain account-scoped while URLs keep the original pa
   assert.equal(dbToItem({ id: 'bob/31:1-19', userId: 'bob' }).id, '31:1-19');
   assert.equal(dbToItem({ id: '31:1-19', userId: 'alice' }).id, '31:1-19');
 });
+
+test('database reads preserve word positions and treat existing nulls as whole ayahs', () => {
+  const { dbToMistake } = require('../src/lib/neon/converters.ts');
+  const mark = { surah: 33, ayah: 55, timestamp: '2026-12-28T00:00:00Z' };
+  const row = { ...mark, id: 'a', userId: 'alice', wordPositions: null };
+  assert.deepEqual(dbToMistake(row), mark);
+  assert.deepEqual(dbToMistake({ ...row, wordPositions: [2, 7] }), { ...mark, wordPositions: [2, 7] });
+});
+
+test('word positions must be nonempty, sorted, unique one-based integers when present', () => {
+  const { validWordPositions } = require('../src/lib/mistakes.ts');
+  for (const bad of [[], [0], [-1], [1.5], [2, 2], [4, 1], ['1'], [129], null, 'word']) {
+    assert.equal(validWordPositions(bad), false);
+  }
+  assert.ok(validWordPositions([1, 128]));
+  assert.ok(validWordPositions(undefined));
+});

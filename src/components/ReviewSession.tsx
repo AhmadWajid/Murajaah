@@ -2,15 +2,17 @@
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Pause, Play, Flag, AlignRight, GalleryHorizontal } from 'lucide-react'
+import { ArrowLeft, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Pause, Play, AlignRight, GalleryHorizontal } from 'lucide-react'
 import { AyahMarker, PassageHeading } from './PassageText'
 import { getSurahName, formatAyahRange } from '@/lib/quran'
-import { getAllMemorizationItems, getMistakes, loadFontSettings, loadSelectedReciter, toggleMistake, updateMemorizationItem } from '@/lib/storageService'
+import { getAllMemorizationItems, getMistakes, loadFontSettings, loadSelectedReciter, updateMemorizationItem } from '@/lib/storageService'
 import { getReviewPassage } from '@/lib/readerPage'
 import { getTodayISODate } from '@/lib/utils'
 import { getDueItems, type MemorizationItem } from '@/lib/spacedRepetition'
 import { resolveReciterId } from '@/lib/recitations'
 import type { Verse } from '@/lib/recitationControls'
+import MistakeButton from './MistakeButton'
+import { markedWords } from '@/lib/mistakes'
 import { TajweedAyahText } from './TajweedAyahText'
 import styles from './ReviewSession.module.css'
 import passage from './PassageText.module.css'
@@ -66,8 +68,6 @@ function Passage({item, items, next, verses, mistakes: initialMistakes, fontSize
   const [active, setActive] = useState(ayahStart)
   const [hidden, setHidden] = useState(false)
   const [mistakes, setMistakes] = useState(initialMistakes)
-  const [marking, setMarking] = useState(false)
-  const [markError, setMarkError] = useState(false)
   const [rating, setRating] = useState(false)
   const [completed, setCompleted] = useState<MemorizationItem>()
   const [track, setTrack] = useState<Verse | null>(null)
@@ -80,7 +80,7 @@ function Passage({item, items, next, verses, mistakes: initialMistakes, fontSize
     localStorage.setItem('review-layout', showFull ? 'full' : 'single')
   }
   const swipe = useRef<{x: number; y: number} | null>(null)
-  const marked = !!mistakes[surah+':'+active]
+  const mistake = mistakes[surah+':'+active]
   const position = active - ayahStart
   const last = active === ayahEnd
 
@@ -122,7 +122,7 @@ function Passage({item, items, next, verses, mistakes: initialMistakes, fontSize
   useEffect(() => {
     if (rating || completed) return
     function keyboard(e: KeyboardEvent) {
-      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey ||
+      if (document.querySelector('[role="dialog"]') || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey ||
         (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable], [role="slider"]'))) return
       if (e.key.toLowerCase() === 'n') {
         e.preventDefault()
@@ -143,14 +143,6 @@ function Passage({item, items, next, verses, mistakes: initialMistakes, fontSize
     document.addEventListener('keydown', keyboard)
     return () => document.removeEventListener('keydown', keyboard)
   })
-
-  async function mark() {
-    setMarking(true)
-    setMarkError(false)
-    try { setMistakes(await toggleMistake(surah, active)) }
-    catch { setMarkError(true) }
-    finally { setMarking(false) }
-  }
 
   function finish() {
     setTrack(null)
@@ -207,6 +199,7 @@ function Passage({item, items, next, verses, mistakes: initialMistakes, fontSize
           <span className={passage.ayah} aria-current={ayah === active ? 'step' : undefined} onClick={() => move(ayah)}>
             <TajweedAyahText ayahText={text} words={words} surahNumber={surah} ayahNumber={ayah}
               arabicFontSize={fontSize} displayMode="inline" hideWords={hidden} hideWordsDelay={500}
+              mistakeWords={markedWords(mistakes[surah+':'+ayah])} onRevealWord={() => move(ayah)}
               endMarker={<AyahMarker ayah={ayah} marked={!!mistakes[surah+':'+ayah]}/>}/>
           </span>{' '}
         </Fragment>)}
@@ -215,7 +208,7 @@ function Passage({item, items, next, verses, mistakes: initialMistakes, fontSize
           <TajweedAyahText ayahText={verses[position].text} words={verses[position].words}
             surahNumber={surah} ayahNumber={active} arabicFontSize={fontSize}
             hideWords={hidden} hideWordsDelay={500}
-            endMarker={<AyahMarker ayah={active} marked={marked}/>}/>
+            mistakeWords={markedWords(mistake)} endMarker={<AyahMarker ayah={active} marked={!!mistake}/>}/>
         </p>
       </div>}
       {full && !last && <div className="flex justify-center pb-8">
@@ -226,8 +219,7 @@ function Passage({item, items, next, verses, mistakes: initialMistakes, fontSize
     <AudioPlayer track={track} bounds={item} reciterId={reciterId} paused={paused} setPaused={setPaused}
       onChange={follow} onStop={() => setTrack(null)} onLocate={locate}/>
     <div className={styles.footer}>
-      {markError && <p role="alert" className="text-sm text-destructive text-center">Couldn’t update the mistake. Try again.</p>}
-      {full && hidden && <p className="text-xs text-center text-muted-foreground">Tap an ayah to reveal it</p>}
+      {full && hidden && <p className="text-xs text-center text-muted-foreground">Tap a word to reveal it</p>}
       <div className={styles.actions}>
         <button onClick={() => track ? setPaused(!paused) : follow({surah, ayah:active})}>
           {track && !paused ? <><Pause size={17}/>Pause</> : <><Play size={17}/>Listen</>}
@@ -235,10 +227,9 @@ function Passage({item, items, next, verses, mistakes: initialMistakes, fontSize
         <button aria-pressed={hidden} onClick={() => setHidden(!hidden)}>
           {hidden ? <><Eye size={17}/>End recall</> : <><EyeOff size={17}/>Hide text</>}
         </button>
-        <button aria-pressed={marked} data-marked={marked}
-          aria-label={(marked ? 'Remove mistake at ayah ' : 'Mark mistake at ayah ')+active} disabled={marking} onClick={mark}>
-          <Flag size={17} fill={marked ? 'currentColor' : 'none'}/>{marked ? 'Marked' : 'Mistake'}
-        </button>
+        <MistakeButton key={active} review surah={surah} ayah={active} words={verses[position].words}
+          mistake={mistake} hidden={hidden} onOpen={() => { if (track) setPaused(true) }}
+          onSaved={(_, updated) => setMistakes(updated)}/>
       </div>
       <div className={styles.progress}>
         <div className="h-full bg-primary motion-safe:transition-[width]" style={{width:(position+1)/verses.length*100+'%'}}/>

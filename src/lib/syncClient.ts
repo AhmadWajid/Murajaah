@@ -119,7 +119,7 @@ export function getSyncStatus() {
 }
 
 /** Save the exact edit (including deletions) before attempting any network request. */
-export async function mutateSyncedData<T>(fn: () => T): Promise<T> {
+export async function mutateSyncedData<T>(fn: () => T, { background = false } = {}): Promise<T> {
   await identify();
   const result = await locked(async () => {
     if (localStorage.getItem(OWNER) !== (userId || 'guest')) throw new Error('Your account changed in another tab. Reload before editing.');
@@ -138,7 +138,9 @@ export async function mutateSyncedData<T>(fn: () => T): Promise<T> {
     notify();
     return value;
   });
-  await synchronizeData(true);
+  const sync = synchronizeData(true);
+  if (background) void sync.catch(error => console.warn('[sync] Background sync failed', error));
+  else await sync;
   return result;
 }
 

@@ -3,10 +3,10 @@
 import { Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
-import { addMemorizationItem, updateMemorizationItem, getMemorizationItem, toggleMistake, saveHideMistakesSetting, saveLastPage, loadLastPage, saveSelectedReciter, saveFontSettings, saveUISettings, loadReadingLayout, saveReadingLayout, getBookmarks, addBookmark, removeBookmarkByTarget, Bookmark as BookmarkType } from '@/lib/storageService';
+import { addMemorizationItem, updateMemorizationItem, getMemorizationItem, saveHideMistakesSetting, saveLastPage, loadLastPage, saveSelectedReciter, saveFontSettings, saveUISettings, loadReadingLayout, saveReadingLayout, getBookmarks, addBookmark, removeBookmarkByTarget, Bookmark as BookmarkType } from '@/lib/storageService';
 import { SYNC_DATA_EVENT } from '@/lib/syncClient';
 import { useOptimizedData } from '@/lib/hooks/useOptimizedData';
-import { MistakeData } from '@/lib/storageService';
+import type { MistakeSaved } from '@/components/MistakeButton';
 import { MemorizationItem, updateIndividualAyahRating, createMemorizationItem } from '@/lib/spacedRepetition';
 import { pageForAyah, pageReferences, pageCount as TOTAL_QURAN_PAGES, surahList } from '@/lib/readerIndex';
 import { getReaderPage, getPageTranslation, withTranslation, type ReadingLayout } from '@/lib/readerPage';
@@ -75,7 +75,6 @@ function QuranPageContent() {
     isLoadingData,
     refreshSettings,
     refreshData,
-    refreshMistakesOnly,
     invalidateSettingsCache
   } = useOptimizedData();
   
@@ -696,49 +695,14 @@ function QuranPageContent() {
     await refreshData();
   };
 
-  const handleToggleMistake = async (surahNumber: number, ayahNumber: number) => {
-    const mistakeKey = `${surahNumber}:${ayahNumber}`;
-    // Clear any reveal state for this ayah — toggling the mistake should
-    // reset the hidden/revealed view to a clean state.
+  const handleMistakeSaved: MistakeSaved = (mistakeKey, updated) => {
+    setMistakes(updated);
     setRevealedMistakes(prev => {
       if (!prev.has(mistakeKey)) return prev;
       const next = new Set(prev);
       next.delete(mistakeKey);
       return next;
     });
-    // Optimistically update mistakes state so the UI (header nav, overlays)
-    // reflects the change immediately without waiting for the async refresh.
-    const wasMarked = Boolean(mistakes[mistakeKey]);
-    setMistakes(prev => {
-      const next = { ...prev };
-      if (wasMarked) {
-        delete next[mistakeKey];
-      } else {
-        next[mistakeKey] = {
-          timestamp: new Date().toISOString(),
-          surah: surahNumber,
-          ayah: ayahNumber,
-        };
-      }
-      return next;
-    });
-    try {
-      await toggleMistake(surahNumber, ayahNumber);
-      refreshMistakesOnly();
-    } catch (error) {
-      console.error('Error toggling mistake:', error);
-      // Revert optimistic update on error
-      setMistakes(prev => {
-        const next = { ...prev };
-        if (wasMarked) {
-          next[mistakeKey] = { timestamp: new Date().toISOString(), surah: surahNumber, ayah: ayahNumber };
-        } else {
-          delete next[mistakeKey];
-        }
-        return next;
-      });
-      refreshMistakesOnly();
-    }
   };
 
   const handleRevealMistake = (surahNumber: number, ayahNumber: number) => {
@@ -966,7 +930,7 @@ function QuranPageContent() {
         translationFontSize={translationFontSize}
         fontTargetArabic={fontTargetArabic}
         mistakes={mistakes}
-        onToggleMistake={handleToggleMistake}
+        onMistakeSaved={handleMistakeSaved}
         hideMistakes={hideMistakes}
         onRevealMistake={handleRevealMistake}
         revealedMistakes={revealedMistakes}

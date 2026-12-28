@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import AyahCard from './AyahCard';
 import { X } from 'lucide-react';
+import type { MistakeSaved } from './MistakeButton';
 import { MistakeData } from '@/lib/storageService';
 
 interface AyahDetailDrawerProps {
@@ -26,7 +27,7 @@ interface AyahDetailDrawerProps {
   translationFontSize?: number;
   fontTargetArabic?: boolean;
   mistakes?: Record<string, boolean | MistakeData>;
-  onToggleMistake?: (surahNumber: number, ayahNumber: number) => void;
+  onMistakeSaved?: MistakeSaved;
   hideMistakes?: boolean;
   onRevealMistake?: (surahNumber: number, ayahNumber: number) => void;
   revealedMistakes?: Set<string>;
@@ -57,7 +58,7 @@ export default function AyahDetailDrawer({
   translationFontSize = 20,
   fontTargetArabic = false,
   mistakes = {},
-  onToggleMistake,
+  onMistakeSaved,
   hideMistakes = false,
   onRevealMistake,
   revealedMistakes = new Set(),
@@ -163,7 +164,7 @@ export default function AyahDetailDrawer({
               translationFontSize={translationFontSize}
               fontTargetArabic={fontTargetArabic}
               mistakes={mistakes}
-              onToggleMistake={onToggleMistake}
+              onMistakeSaved={onMistakeSaved}
               hideMistakes={hideMistakes}
               onRevealMistake={onRevealMistake}
               revealedMistakes={revealedMistakes}

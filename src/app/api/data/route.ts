@@ -28,7 +28,8 @@ import { eq, and, asc, desc } from 'drizzle-orm';
 import { MemorizationItem } from '@/lib/spacedRepetition';
 import { getTodayISODate } from '@/lib/utils';
 
-import { dbToItem, itemToDb } from '@/lib/neon/converters';
+import { validWordPositions } from '@/lib/mistakes';
+import { dbToItem, dbToMistake, itemToDb } from '@/lib/neon/converters';
 // ─── Auth guard ───
 async function requireAuth() {
   const session = await getSessionFromCookie();
@@ -67,7 +68,7 @@ export async function GET(request: NextRequest) {
         .where(eq(mistakes.userId, session.userId));
       const record: Record<string, any> = {};
       rows.forEach(r => {
-        record[`${r.surah}:${r.ayah}`] = { timestamp: r.timestamp, surah: r.surah, ayah: r.ayah };
+        record[`${r.surah}:${r.ayah}`] = dbToMistake(r);
       });
       return NextResponse.json({ mistakes: record });
     }
@@ -76,14 +77,14 @@ export async function GET(request: NextRequest) {
       const rows = await db.select().from(mistakes)
         .where(eq(mistakes.userId, session.userId))
         .orderBy(desc(mistakes.timestamp));
-      return NextResponse.json({ mistakes: rows.map(r => ({ timestamp: r.timestamp, surah: r.surah, ayah: r.ayah })) });
+      return NextResponse.json({ mistakes: rows.map(dbToMistake) });
     }
 
     if (type === 'mistakesVerseOrder') {
       const rows = await db.select().from(mistakes)
         .where(eq(mistakes.userId, session.userId))
         .orderBy(asc(mistakes.surah), asc(mistakes.ayah));
-      return NextResponse.json({ mistakes: rows.map(r => ({ timestamp: r.timestamp, surah: r.surah, ayah: r.ayah })) });
+      return NextResponse.json({ mistakes: rows.map(dbToMistake) });
     }
 
     if (type === 'settings') {
@@ -173,6 +174,9 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const { op } = body;
+    if (body.mistakes && Object.values(body.mistakes).some((m: any) => !validWordPositions(m?.wordPositions))) {
+      return NextResponse.json({ error: 'Invalid mistake positions' }, { status: 400 });
+    }
 
     // ─── Memorization Items ───
     if (op === 'addItem') {
@@ -223,7 +227,7 @@ export async function POST(request: NextRequest) {
       const rows = await db.select().from(mistakes).where(eq(mistakes.userId, session.userId));
       const record: Record<string, any> = {};
       rows.forEach(r => {
-        record[`${r.surah}:${r.ayah}`] = { timestamp: r.timestamp, surah: r.surah, ayah: r.ayah };
+        record[`${r.surah}:${r.ayah}`] = dbToMistake(r);
       });
       return NextResponse.json({ mistakes: record });
     }
@@ -235,7 +239,7 @@ export async function POST(request: NextRequest) {
       const rows = await db.select().from(mistakes).where(eq(mistakes.userId, session.userId));
       const record: Record<string, any> = {};
       rows.forEach(r => {
-        record[`${r.surah}:${r.ayah}`] = { timestamp: r.timestamp, surah: r.surah, ayah: r.ayah };
+        record[`${r.surah}:${r.ayah}`] = dbToMistake(r);
       });
       return NextResponse.json({ mistakes: record });
     }
@@ -257,6 +261,7 @@ export async function POST(request: NextRequest) {
             surah: m.surah,
             ayah: m.ayah,
             timestamp: m.timestamp,
+            wordPositions: m.wordPositions,
           }))
         );
       }
@@ -326,6 +331,7 @@ export async function POST(request: NextRequest) {
               surah: m.surah,
               ayah: m.ayah,
               timestamp: m.timestamp,
+              wordPositions: m.wordPositions,
             }).onConflictDoNothing();
           }
         }
@@ -356,6 +362,7 @@ export async function POST(request: NextRequest) {
               surah: m.surah,
               ayah: m.ayah,
               timestamp: m.timestamp,
+              wordPositions: m.wordPositions,
             });
           }
         }
@@ -390,7 +397,7 @@ export async function POST(request: NextRequest) {
 
       const mistakesRecord: Record<string, any> = {};
       mistakeRows.forEach(r => {
-        mistakesRecord[`${r.surah}:${r.ayah}`] = { timestamp: r.timestamp, surah: r.surah, ayah: r.ayah };
+        mistakesRecord[`${r.surah}:${r.ayah}`] = dbToMistake(r);
       });
 
       return NextResponse.json({
@@ -453,6 +460,7 @@ export async function POST(request: NextRequest) {
               surah: m.surah,
               ayah: m.ayah,
               timestamp: m.timestamp,
+              wordPositions: m.wordPositions,
             });
           }
         }
@@ -494,7 +502,7 @@ export async function POST(request: NextRequest) {
         .orderBy(desc(bookmarks.createdAt));
       const mistakesRecord: Record<string, any> = {};
       mergedMistakes.forEach(r => {
-        mistakesRecord[`${r.surah}:${r.ayah}`] = { timestamp: r.timestamp, surah: r.surah, ayah: r.ayah };
+        mistakesRecord[`${r.surah}:${r.ayah}`] = dbToMistake(r);
       });
 
       return NextResponse.json({

@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useCallback, useTransition } from 'react';
 import Link from 'next/link';
 import { getAllMemorizationItems, updateMemorizationItem, removeMemorizationItem, getMistakesList, removeMistake, replaceReviewRange, saveReviewSettings as saveReviewSettingsDb, getBookmarks, removeBookmark, Bookmark as BookmarkType } from '@/lib/storageService';
+import { wordCountLabel } from '@/lib/mistakes';
 import { MistakeData } from '@/lib/storageService';
 import { addDaysInUserTimeZone, generateMemorizationId, getTodayISODate } from '@/lib/utils';
 import { MemorizationItem, resetDailyCompletions, getDueItems, dailyWorkload } from '@/lib/spacedRepetition';
@@ -554,10 +555,13 @@ export default function Dashboard() {
                   {marks.length > 1 && <button type="button" className="reader-tool ml-auto h-11 text-muted-foreground"
                     aria-label={'Clear all mistakes in '+name} onClick={() => setShowMistakeDeleteConfirm({surah, deleteAll:true})}>Clear all</button>}
                 </div>
-                {marks.map(({ayah}) => <div key={ayah} className="flex items-center pr-2 hover:bg-secondary/40">
-                  <Link href={`/quran?ayah=${surah}:${ayah}`} aria-label={'Review '+name+', ayah '+ayah}
+                {marks.map(({ayah, wordPositions}) => <div key={ayah} className="flex items-center pr-2 hover:bg-secondary/40">
+                  <Link href={`/quran?ayah=${surah}:${ayah}`} aria-label={'Review '+name+', ayah '+ayah+', '+(wordPositions ? wordCountLabel(wordPositions.length) : 'whole ayah')}
                     className="flex flex-1 items-center gap-3 py-4 px-4 text-sm font-medium focus-visible:-outline-offset-2">
-                    <Flag className="text-warning" size={16}/>Ayah {ayah}
+                    <Flag className="text-warning shrink-0" size={16}/>
+                    <span>Ayah {ayah}<span className="block text-xs text-muted-foreground mt-0.5">
+                      {wordPositions ? wordCountLabel(wordPositions.length) : 'Whole ayah'}
+                    </span></span>
                     <span className="ml-auto text-primary flex items-center gap-1">Review<ChevronRight size={16}/></span>
                   </Link>
                   <button className="grid size-11 place-items-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg"
@@ -599,7 +603,7 @@ export default function Dashboard() {
                 section === 'Mistakes' ? 'No mistakes marked' : 'Choose your first passage'}</h2>
               <p className="text-muted-foreground text-sm mt-1">
                 {section === 'Bookmarks' ? 'Save a page or ayah while reading to find it here.' :
-                 section === 'Mistakes' ? 'Mark an ayah during review to practice it here.' :
+                 section === 'Mistakes' ? 'Mark words or a whole ayah during review to practice here.' :
                  'Add the ayahs you’re memorizing to start your schedule.'}
               </p>
             </div>

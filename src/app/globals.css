@@ -911,6 +911,11 @@ button:not(:disabled) { cursor:pointer }
   }
 }
 
+.reader-word[data-mistake=true], .reader-word[data-mistake=true]:hover {
+  background: color-mix(in srgb, var(--warning) 15%, transparent);
+  padding-block: .21em;
+  box-shadow: inset 0 -2px var(--warning);
+}
 .reader-word { white-space:nowrap !important; border-radius:4px; cursor:pointer }
 .reader-word[role=button]:hover, .reader-word:focus-visible { background:var(--secondary) }
 @media(max-width:360px) {
@@ -947,7 +952,7 @@ button:not(:disabled) { cursor:pointer }
   transition:color .15s,background-color .15s;
 }
 .ayah-quick button[aria-pressed=true] { background:var(--secondary); color:var(--primary) }
-.ayah-quick [data-flag][aria-pressed=true] {color:var(--warning);background:color-mix(in srgb,var(--warning) 9%,transparent)}
+.ayah-quick [data-flag][data-marked=true] {color:var(--warning);background:color-mix(in srgb,var(--warning) 9%,transparent)}
 button[data-start-practice] { background:var(--secondary); color:var(--primary); font-weight:600 }
 button[data-start-practice][aria-expanded=true] { background:var(--primary); color:var(--primary-foreground) }
 .ayah-quick [data-start-practice] {min-width:114px}
@@ -955,7 +960,7 @@ button[data-start-practice][aria-expanded=true] { background:var(--primary); col
 .ayah-study {margin-top:14px}
 .ayah-study .finish-review {margin-left:auto; background:var(--primary); color:var(--primary-foreground); padding-inline:14px}
 @media (hover: hover) {
-  .ayah-quick button:enabled:not([aria-pressed=true]):not([data-start-practice]):hover {
+  .ayah-quick button:enabled:not([aria-pressed=true], [data-marked=true], [data-start-practice]):hover {
     color:var(--foreground); background:color-mix(in srgb,var(--foreground) 7%,var(--card));
   }
   button[data-start-practice]:enabled:hover {box-shadow:inset 0 0 0 1px var(--primary)}

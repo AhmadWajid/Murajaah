@@ -4,6 +4,7 @@ import { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState } fr
 import { BookOpen, Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Pause, Play, Plus } from 'lucide-react'
 import { adjacentVerse, type Verse } from '@/lib/recitationControls'
 import Link from 'next/link'
+import { markedWords } from '@/lib/mistakes'
 import { pageCount } from '@/lib/readerIndex'
 import type { ReaderPage } from '@/lib/readerPage'
 import type { QuranContentProps } from './QuranContent'
@@ -131,8 +132,8 @@ export default function ContinuousReader(props: QuranContentProps) {
             close={close} navigate={practice.navigate}/>
           : <TajweedAyahText displayMode="inline" ayahText={verse.text} words={verse.words}
             surahNumber={s} ayahNumber={a} arabicFontSize={arabicFontSize}
-            hideWords={hidden || hideWords} hideWordsDelay={hideWordsDelay}
-            hideBoxColor={hidden ? 'var(--warning)' : undefined} endMarker={marker}/>}
+            hideWords={hideWords} hideWordsDelay={hideWordsDelay}
+            hideMistake={hidden} mistakeWords={markedWords(mistakes?.[key])} endMarker={marker}/>}
         {verse.sajda && <span className="font-arabic text-primary" aria-label="Sajdah">۩</span>}
       </span>{' '}
     </Fragment>

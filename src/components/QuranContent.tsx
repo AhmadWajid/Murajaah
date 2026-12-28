@@ -5,6 +5,7 @@ import ContinuousReader from './ContinuousReader';
 import type { ReadingLayout } from '@/lib/readerPage';
 import LoadingPlaceholder from './LoadingPlaceholder';
 import AyahCard from './AyahCard';
+import type { MistakeSaved } from './MistakeButton';
 import { MistakeData } from '@/lib/storageService';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -151,7 +152,7 @@ export interface QuranContentProps {
   translationFontSize?: number;
   fontTargetArabic?: boolean;
   mistakes?: Record<string, boolean | MistakeData>;
-  onToggleMistake?: (surahNumber: number, ayahNumber: number) => void;
+  onMistakeSaved?: MistakeSaved;
   hideMistakes?: boolean;
   onRevealMistake?: (surahNumber: number, ayahNumber: number) => void;
   revealedMistakes?: Set<string>;
@@ -200,7 +201,7 @@ export default function QuranContent(props: QuranContentProps) {
     fontTargetArabic = false,
 
     mistakes = {},
-    onToggleMistake,
+    onMistakeSaved,
     hideMistakes = false,
     onRevealMistake,
     revealedMistakes = new Set(),
@@ -916,7 +917,7 @@ export default function QuranContent(props: QuranContentProps) {
                               translationFontSize={translationFontSize}
                               fontTargetArabic={fontTargetArabic}
                               mistakes={mistakes}
-                              onToggleMistake={onToggleMistake}
+                              onMistakeSaved={onMistakeSaved}
                               hideMistakes={hideMistakes}
                               onRevealMistake={onRevealMistake}
                               revealedMistakes={revealedMistakes}
@@ -1023,7 +1024,7 @@ export default function QuranContent(props: QuranContentProps) {
                               translationFontSize={translationFontSize}
                               fontTargetArabic={fontTargetArabic}
                               mistakes={mistakes}
-                              onToggleMistake={onToggleMistake}
+                              onMistakeSaved={onMistakeSaved}
                               hideMistakes={hideMistakes}
                               onRevealMistake={onRevealMistake}
                               revealedMistakes={revealedMistakes}
@@ -1146,7 +1147,7 @@ export default function QuranContent(props: QuranContentProps) {
                             translationFontSize={translationFontSize}
                             fontTargetArabic={fontTargetArabic}
                             mistakes={mistakes}
-                            onToggleMistake={onToggleMistake}
+                            onMistakeSaved={onMistakeSaved}
                             hideMistakes={hideMistakes}
                             onRevealMistake={onRevealMistake}
                             revealedMistakes={revealedMistakes}

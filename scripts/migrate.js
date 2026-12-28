@@ -64,6 +64,7 @@ async function run() {
       surah INTEGER NOT NULL,
       ayah INTEGER NOT NULL,
       timestamp TEXT NOT NULL,
+      word_positions INTEGER[],
       UNIQUE(user_id, surah, ayah)
     )`;
     console.log('mistakes table created');

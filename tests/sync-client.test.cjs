@@ -149,3 +149,44 @@ test('a paced rating preserves its previewed date through sync and reload', asyn
   assert.equal(env.cloud().items.p.nextReview, preview.nextReview);
   assert.deepEqual(local.getMemorizationItem('p'), JSON.parse(JSON.stringify(preview)));
 });
+
+test('multiple missed words stay on one ayah through offline edits, reload, sync and removal', async () => {
+  const env = setup();
+  let client = env.loadClient();
+  client.setSyncUser('alice');
+  await client.synchronizeData(true);
+  env.offline(true);
+  await client.mutateSyncedData(() => local.setMistake(33, 55, [10, 5, 10]));
+  assert.deepEqual(local.getMistakesList().map(m => m.wordPositions), [[5, 10]]);
+  await client.mutateSyncedData(() => local.setMistake(33, 55, [5, 19]));
+  client = env.loadClient();
+  client.setSyncUser('alice');
+  assert.deepEqual(local.getMistakesInVerseOrder().map(m => m.wordPositions), [[5, 19]]);
+  env.offline(false);
+  await client.synchronizeData(true);
+  assert.deepEqual(Object.keys(env.cloud().mistakes), ['33:55']);
+  assert.deepEqual(env.cloud().mistakes['33:55'].wordPositions, [5, 19]);
+  await client.mutateSyncedData(() => local.setMistake(33, 55, 'ayah'));
+  assert.equal(env.cloud().mistakes['33:55'].wordPositions, undefined);
+  await client.mutateSyncedData(() => local.setMistake(33, 55, null));
+  assert.deepEqual(env.cloud().mistakes, {});
+});
+
+test('word edits preserve unrelated legacy flags and finish before a slow sync response', async () => {
+  const env = setup();
+  const client = env.loadClient();
+  client.setSyncUser('alice');
+  local.saveMistakes({ '33:54': true, '33:55': true });
+  let release;
+  const blocked = new Promise(resolve => { release = resolve; });
+  const send = global.fetch;
+  global.fetch = async (...args) => { await blocked; return send(...args); };
+  const result = await client.mutateSyncedData(() => local.setMistake(33, 55, [3]), { background: true });
+  assert.ok(result['33:54']);
+  assert.deepEqual(result['33:55'].wordPositions, [3]);
+  assert.ok(client.getSyncStatus().pending);
+  release();
+  await client.synchronizeData(true);
+  assert.deepEqual(env.cloud().mistakes['33:55'].wordPositions, [3]);
+  assert.ok(env.cloud().mistakes['33:54']);
+});

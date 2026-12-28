@@ -4,11 +4,13 @@ import { useState, useEffect, useLayoutEffect, useId, useContext, useRef } from 
 import { MemorizeContext } from './MemorizeContext';
 import AyahTranslation, { formatTranslation } from './AyahTranslation';
 import MemorizeAyah, { MemorizeToggle } from './MemorizeAyah';
+import MistakeButton, { type MistakeSaved } from './MistakeButton';
+import { markedWords } from '@/lib/mistakes';
 import { MistakeData } from '@/lib/storageService';
 import { TajweedAyahText } from './TajweedAyahText';
 import { useAyahStudy } from './useAyahStudy';
 import ReviewRatingDialog from './ReviewRatingDialog';
-import { Play, Pause, Bookmark, Flag, CircleCheck } from 'lucide-react';
+import { Play, Pause, Bookmark, CircleCheck } from 'lucide-react';
 
 const VerseStarMedallion = ({ num, className }: { num: number; className?: string }) => (
   <svg
@@ -89,7 +91,7 @@ interface AyahCardProps {
   translationFontSize?: number;
   fontTargetArabic?: boolean;
   mistakes?: Record<string, boolean | MistakeData>;
-  onToggleMistake?: (surahNumber: number, ayahNumber: number) => void;
+  onMistakeSaved?: MistakeSaved;
   hideMistakes?: boolean;
   onRevealMistake?: (surahNumber: number, ayahNumber: number) => void;
   revealedMistakes?: Set<string>;
@@ -127,7 +129,7 @@ export default function AyahCard({
   fontTargetArabic = false,
 
   mistakes = {},
-  onToggleMistake,
+  onMistakeSaved,
   hideMistakes = false,
   onRevealMistake,
   revealedMistakes = new Set(),
@@ -142,32 +144,12 @@ export default function AyahCard({
   isAyahBookmarked = false,
   onToggleAyahBookmark,
 }: AyahCardProps) {
-  const [isMistakeLoading, setIsMistakeLoading] = useState(false);
 
   const card = useRef<HTMLDivElement>(null);
   const practiceId = useId();
   const practiceButton = useRef<HTMLButtonElement>(null);
   const practice = useContext(MemorizeContext);
   const [showReviewRatingDropdown, setShowReviewRatingDropdown] = useState(false);
-  const handleMistakeToggle = async (e?: React.MouseEvent) => {
-    e?.stopPropagation();
-
-    if (isMistakeLoading) return; // Prevent multiple clicks
-    
-    setIsMistakeLoading(true);
-    
-    try {
-      // Call the actual toggle function
-      if (onToggleMistake) {
-        await onToggleMistake(surahNumber, ayahNumber);
-      }
-    } catch (error) {
-      console.error('Error toggling mistake:', error);
-    } finally {
-      setIsMistakeLoading(false);
-    }
-  };
-
   // Add null checks for ayah data
   if (!ayah) {
     return (
@@ -257,7 +239,7 @@ export default function AyahCard({
 
   // Check if this ayah has been marked as a mistake
   const mistakeKey = `${surahNumber}:${ayahNumber}`;
-  // The reader already updates mistakes optimistically and rolls them back on error.
+  const mistakeWords = markedWords(mistakes[mistakeKey]);
   const hasMistake = !!mistakes[mistakeKey];
   const isMistakeHidden = hasMistake && hideMistakes;
 
@@ -363,14 +345,8 @@ export default function AyahCard({
             <span>{isAyahBookmarked ? 'Saved' : 'Save'}</span>
           </button>
         )}
-        {onToggleMistake && (
-          <button type="button" data-flag aria-pressed={!!hasMistake} title={hasMistake ? 'Remove mistake' : 'Mark as mistake'}
-            aria-label={hasMistake ? 'Remove mistake' : 'Mark as mistake'}
-            onClick={handleMistakeToggle} disabled={isMistakeLoading}>
-            <Flag size={17} fill={hasMistake ? 'currentColor' : 'none'}/>
-            <span>Flag</span>
-          </button>
-        )}
+        {onMistakeSaved && <MistakeButton surah={surahNumber} ayah={ayahNumber} words={ayah.words}
+          mistake={mistakes[mistakeKey]} hidden={shouldShowHidden || hideWords} onSaved={onMistakeSaved}/>}
       </div>
       {!toolsHeader && practice && <MemorizeToggle ref={practiceButton} verse={mistakeKey}
         active={practicing} controls={practiceId} disabled={!!shouldShowHidden && !practicing}
@@ -384,7 +360,8 @@ export default function AyahCard({
         ayahText={ayah.text}
         words={ayah.words}
         onStudyWord={study.openWord}
-        hideBoxColor={shouldShowHidden ? 'var(--warning)' : undefined}
+        mistakeWords={mistakeWords}
+        hideMistake={shouldShowHidden}
         surahNumber={surahNumber}
         ayahNumber={ayahNumber}
         fontSize={fontSize}
@@ -392,13 +369,13 @@ export default function AyahCard({
         translationFontSize={translationFontSize}
         fontTargetArabic={fontTargetArabic}
         pageNumber={ayah.page}
-        hideWords={shouldShowHidden || hideWords}
+        hideWords={hideWords}
         hideWordsDelay={hideWordsDelay}
       />
       {shouldShowHidden && <button className="mt-3 text-warning text-sm" onClick={e => {
         e.stopPropagation();
         onRevealMistake?.(surahNumber, ayahNumber);
-      }}>Marked mistake · Reveal verse</button>}
+      }}>{mistakeWords ? 'Reveal marked words' : 'Marked mistake · Reveal verse'}</button>}
     </div>
   );
 
@@ -410,7 +387,7 @@ export default function AyahCard({
         initiallyHidden={hideWords} arabicSize={arabicFontSize} englishSize={translationFontSize}
         close={closePractice} navigate={practice.navigate} />
       : toolsHeader ? shouldShowHidden && <button className="reader-tool text-warning" onClick={() =>
-          onRevealMistake?.(surahNumber, ayahNumber)}>Reveal marked ayah</button> : arabicTextContainer}
+          onRevealMistake?.(surahNumber, ayahNumber)}>{mistakeWords ? 'Reveal marked words' : 'Reveal marked ayah'}</button> : arabicTextContainer}
 
     {/* English Translation */}
     {readerTranslation && !practicing &&

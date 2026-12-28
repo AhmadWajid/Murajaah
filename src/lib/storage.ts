@@ -1,4 +1,5 @@
 import { MemorizationItem, updateIndividualAyahRating } from './spacedRepetition';
+import { updateMistake, type MistakeData, type MistakeSelection } from './mistakes';
 import { STORAGE } from './constants';
 import { getTodayISODate } from './utils';
 
@@ -226,12 +227,7 @@ export function migrateDateFormats(): void {
 } 
 
 // Mistake tracking functions
-export interface MistakeData {
-  timestamp: string;
-  surah: number;
-  ayah: number;
-}
-
+export type { MistakeData } from './mistakes';
 export const getMistakes = (): Record<string, MistakeData | boolean> => {
   if (typeof window === 'undefined') return {};
   
@@ -251,23 +247,12 @@ export const saveMistakes = (mistakes: Record<string, MistakeData | boolean>) =>
     localStorage.setItem('quran-mistakes', JSON.stringify(mistakes));
   } catch (error) {
     console.error('Error saving mistakes:', error);
+    throw error;
   }
 };
 
-export const toggleMistake = (surahNumber: number, ayahNumber: number) => {
-  const mistakes = getMistakes();
-  const key = `${surahNumber}:${ayahNumber}`;
-  
-  if (mistakes[key]) {
-    delete mistakes[key];
-  } else {
-    mistakes[key] = {
-      timestamp: new Date().toISOString(),
-      surah: surahNumber,
-      ayah: ayahNumber
-    };
-  }
-  
+export const setMistake = (surah: number, ayah: number, selection: MistakeSelection) => {
+  const mistakes = updateMistake(getMistakes(), surah, ayah, selection);
   saveMistakes(mistakes);
   return mistakes;
 };

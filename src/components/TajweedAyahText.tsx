@@ -25,9 +25,9 @@ interface TajweedAyahTextProps {
   disableTajweedColors?: boolean;
   displayMode?: 'block' | 'inline';
   useV4Tajweed?: boolean;
-  /** CSS color for the dashed placeholder boxes when hideWords is active.
-   *  Defaults to gray. Pass a warning/red color for mistake-hidden mode. */
-  hideBoxColor?: string;
+  mistakeWords?: number[];
+  hideMistake?: boolean;
+  onRevealWord?: () => void;
 }
 
 function wordMarks(word: TajweedWord, topic: string) {
@@ -42,7 +42,7 @@ export function TajweedAyahText({
   words, endMarker, ayahText, surahNumber, ayahNumber, className = '', arabicFontSize = 24,
   hideWords = false, hideWordsDelay = 500,
   disableTajweedColors = false, displayMode = 'block',
-  hideBoxColor = 'var(--border)', onStudyWord, practice,
+  mistakeWords, hideMistake = false, onRevealWord, onStudyWord, practice,
 }: TajweedAyahTextProps) {
   const { topic } = useTajweedFocus()
   const [fetched, setFetched] = useState<TajweedWord[]>([])
@@ -67,7 +67,7 @@ export function TajweedAyahText({
       pending.forEach(clearTimeout)
       pending.clear()
     }
-  }, [hideWords, surahNumber, ayahNumber])
+  }, [hideWords, hideMistake, mistakeWords, surahNumber, ayahNumber])
 
   function reveal(i: number) {
     clearTimeout(timers.current.get(i))
@@ -91,25 +91,31 @@ export function TajweedAyahText({
         const position = i + (tajweedWords[0].text === '۞' ? 0 : 1)
         const inRange = practice && position >= practice.start && position <= practice.end
         const masked = inRange && practice.revealed !== null && position - practice.start >= practice.revealed
-        const hidden = masked || (hideWords && !visible.has(i))
-        const interactive = !symbol && !!(onStudyWord || hideWords) && (practice?.revealed == null || !!masked)
+        const marked = mistakeWords?.includes(word.word)
+        const concealMistake = hideMistake && (!mistakeWords || marked)
+        const covered = hideWords || concealMistake
+        const hidden = masked || (covered && !visible.has(i))
+        const hideBoxColor = concealMistake ? 'var(--warning)' : 'var(--border)'
+        const interactive = !symbol && !!(onStudyWord || covered) && (practice?.revealed == null || !!masked)
         function activate() {
           if (!interactive) return
-          if (hideWords) {
+          if (covered) {
+            onRevealWord?.()
             if (visible.has(i)) conceal(i)
             else reveal(i)
           } else onStudyWord?.(i)
         }
         const content = <span className="reader-word" role={interactive ? 'button' : undefined}
             tabIndex={interactive ? 0 : undefined}
+            data-mistake={marked && !hidden || undefined}
             data-phrase={inRange && practice.highlight || undefined}
             aria-pressed={practice && interactive && practice.revealed === null ? !!practice.selected && position >= practice.selected.start && position <= practice.selected.end : undefined}
             aria-label={hidden ? 'Reveal word' : undefined}
             onPointerMove={e => {
               // Closing Display over a stationary cursor must not reveal the word underneath.
-              if (hideWords && e.pointerType === 'mouse' && !visible.has(i) && (e.movementX || e.movementY)) reveal(i)
+              if (covered && e.pointerType === 'mouse' && !visible.has(i) && (e.movementX || e.movementY)) reveal(i)
             }}
-            onPointerLeave={e => { if (hideWords && e.pointerType === 'mouse') conceal(i) }}
+            onPointerLeave={e => { if (covered && e.pointerType === 'mouse') conceal(i) }}
             onClick={e => { if (!interactive) return; e.stopPropagation(); if (!window.getSelection()?.toString()) activate() }}
             onKeyDown={e => {
               if (interactive && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); activate() }

@@ -10,12 +10,8 @@ import { MemorizationItem } from './spacedRepetition';
 import { REVIEW_SETTINGS_EVENT } from './reviewAlgorithms';
 import * as localStorageService from './storage';
 import { mutateSyncedData, readSyncedData, synchronizeData } from './syncClient';
-
-export interface MistakeData {
-  timestamp: string;
-  surah: number;
-  ayah: number;
-}
+import type { MistakeData, MistakeSelection } from './mistakes';
+export type { MistakeData } from './mistakes';
 
 export interface DailyReviewData {
   date: string;
@@ -326,8 +322,9 @@ export async function saveMistakes(mistakes: Record<string, MistakeData | boolea
   await mutateSyncedData(() => localStorageService.saveMistakes(mistakes));
 }
 
-export async function toggleMistake(surahNumber: number, ayahNumber: number): Promise<Record<string, MistakeData | boolean>> {
-  return mutateSyncedData(() => localStorageService.toggleMistake(surahNumber, ayahNumber));
+export async function setMistake(surah: number, ayah: number, selection: MistakeSelection) {
+  // Return to recall as soon as the edit is durable on this device.
+  return mutateSyncedData(() => localStorageService.setMistake(surah, ayah, selection), { background: true });
 }
 
 export async function showMistake(surahNumber: number, ayahNumber: number): Promise<Record<string, MistakeData | boolean>> {

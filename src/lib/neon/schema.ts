@@ -49,6 +49,7 @@ export const mistakes = pgTable('mistakes', {
   surah: integer('surah').notNull(),
   ayah: integer('ayah').notNull(),
   timestamp: text('timestamp').notNull(),
+  wordPositions: integer('word_positions').array(),
 });
 
 // ─── User Settings ───

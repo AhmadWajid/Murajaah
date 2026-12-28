@@ -1,5 +1,9 @@
-import { memorizationItems } from './schema';
+import type { memorizationItems, mistakes } from './schema';
 import { MemorizationItem } from '../spacedRepetition';
+
+export function dbToMistake({ surah, ayah, timestamp, wordPositions }: typeof mistakes.$inferSelect) {
+  return { surah, ayah, timestamp, ...(wordPositions && { wordPositions }) };
+}
 
 export function dbToItem(row: typeof memorizationItems.$inferSelect): MemorizationItem {
   return {
