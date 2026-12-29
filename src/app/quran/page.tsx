@@ -13,6 +13,7 @@ import { getReaderPage, getPageTranslation, withTranslation, type ReadingLayout 
 import { TajweedFocus } from '@/components/TajweedFocus';
 import { MemorizeContext } from '@/components/MemorizeContext';
 import ReviewSession from '@/components/ReviewSession';
+import MistakePractice from '@/components/MistakePractice';
 import ReaderIndex from '@/components/ReaderIndex';
 import { DEFAULT_RECITER_ID, resolveReciterId } from '@/lib/recitations';
 import { generateMemorizationId } from '@/lib/utils';
@@ -54,6 +55,8 @@ export default function QuranPage() {
 
 function QuranRoute() {
   const params = useSearchParams();
+  const practice = params.get('mistakes');
+  if (practice) return <MistakePractice start={practice} scope={Number(params.get('surah'))}/>;
   const id = params.get('review');
   if (id && params.get('reader') !== '1') return <ReviewSession key={id} id={id} />;
   return <QuranPageContent />;

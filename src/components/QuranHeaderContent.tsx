@@ -1,12 +1,13 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, useEffect, useRef } from 'react';
 import { Button } from './ui/button';
 import { Switch } from './ui/switch';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
 import ReaderIndex from './ReaderIndex';
 import type { ReadingLayout } from '@/lib/readerPage';
-import { Rows3, AlignJustify, PanelLeft, ChevronDown, Plus, ChevronLeft, ChevronRight, Settings, Volume2, Search, X, Palette, TriangleAlert } from 'lucide-react';
+import { Flag, Rows3, AlignJustify, PanelLeft, ChevronDown, Plus, ChevronLeft, ChevronRight, Settings, Volume2, Search, X, Palette, TriangleAlert } from 'lucide-react';
 import { getNextMistakeInVerseOrder, getPreviousMistakeInVerseOrder, type MistakeData } from '@/lib/storageService';
 import { useTajweedFocus } from './TajweedFocus';
 import TajweedLegend, { topicNames } from './TajweedLegend';
@@ -192,6 +193,7 @@ export default function QuranHeaderContent(props: QuranHeaderContentProps) {
   }, [currentSurah, currentAyah, pageData, mistakes]);
 
 
+  const hasMistakes = mistakes && Object.values(mistakes).some(Boolean);
   const step = layoutMode === 'spread' ? 2 : 1;
   return (
     <>
@@ -201,8 +203,10 @@ export default function QuranHeaderContent(props: QuranHeaderContentProps) {
             aria-expanded={props.indexOpen} onClick={props.onToggleIndex}><PanelLeft size={18}/></button>}
           <button className="reader-tool min-w-0" onClick={() => setShowSurahSelector(true)} aria-label="Find surah or ayah">
             <Search size={16} className="shrink-0"/>
-            <span className="truncate">{surahList[currentSurah - 1]?.englishName}</span>
-            <span className="text-primary tabular-nums">{currentSurah}:{currentAyah}</span>
+            <span className={'flex min-w-0 gap-1.5 ' + (hasMistakes ? 'max-[420px]:flex-col max-[420px]:gap-0 max-[420px]:text-left' : '')}>
+              <span className="truncate">{surahList[currentSurah - 1]?.englishName}</span>
+              <span className="text-primary tabular-nums">{currentSurah}:{currentAyah}</span>
+            </span>
             <ChevronDown size={14} className="shrink-0"/>
           </button>
         </div>
@@ -223,6 +227,11 @@ export default function QuranHeaderContent(props: QuranHeaderContentProps) {
             disabled={currentPage <= step}><ChevronRight size={17}/></button>
         </div>
         <div className="reader-tools relative" ref={toolbar}>
+          {hasMistakes &&
+            <Link href={`/quran?mistakes=${currentSurah}:${currentAyah}`} title="Practice mistakes" aria-label="Practice mistakes"
+              className="reader-tool text-primary">
+              <Flag size={17}/><span className="hidden md:inline">Practice mistakes</span>
+            </Link>}
           <button className="reader-tool" aria-label="Reader settings" title="Reader settings"
             aria-haspopup="dialog" aria-expanded={!!panel} aria-controls={panel ? 'reader-options' : undefined}
             onClick={e => {opener.current = e.currentTarget; setPanel(panel ? null : 'settings')}}>

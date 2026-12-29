@@ -111,8 +111,8 @@
   padding: 16px 0 20px;
   max-width: 600px;
 }
-.controls button { height: 48px; border-radius: 12px }
-.controls button:only-child { grid-column: 1/-1; justify-self: center; width: min(100%, 300px) }
+.controls :is(button, a) { height: 48px; border-radius: 12px }
+.controls :is(button, a):only-child { grid-column: 1/-1; justify-self: center; width: min(100%, 300px) }
 @media (max-width: 760px) {
   .reference { padding-left: 0; border-left: 0 }
   .toolbar { padding: 8px; gap: 4px }
@@ -141,4 +141,19 @@
   .sheet[data-full=false] { padding-top: 0 }
   .sheet[data-full=false] > :first-child { display: none }
   .actions, .controls { margin-block: 0; padding-block: 4px }
+}
+
+.practiceSheet {
+  touch-action: pan-y pinch-zoom;
+  padding-top: clamp(0px, 8dvh - 32px, 80px);
+}
+.cue {
+  margin-bottom: 24px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted-foreground);
+}
+@media (max-height: 550px) {
+  .practiceSheet > :first-child { display: none }
+  .practiceSheet h1 { margin-block: 8px }
 }

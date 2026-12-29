@@ -14,7 +14,7 @@ import AyahRangeFields from '@/components/AyahRangeFields';
 import { rukuStarts, pageReferences, pageForAyah, surahList } from '@/lib/readerIndex';
 import { loadLastPage } from '@/lib/storageService';
 import { Button } from '@/components/ui/button';
-import { ChevronDown, ChevronRight, Trash2, CheckCircle, Edit, X, BookOpen, MoreVertical, Zap, Settings, Sparkles, GraduationCap, Plus, Bookmark, CalendarDays, Flag } from 'lucide-react';
+import { Play, ChevronDown, ChevronRight, Trash2, CheckCircle, Edit, X, BookOpen, MoreVertical, Zap, Settings, Sparkles, GraduationCap, Plus, Bookmark, CalendarDays, Flag } from 'lucide-react';
 import LoadingPlaceholder from '@/components/LoadingPlaceholder';
 import AppHeader from '@/components/AppHeader';
 import ReviewRatingDialog from '@/components/ReviewRatingDialog';
@@ -231,6 +231,14 @@ export default function Dashboard() {
   const [mistakes, setMistakes] = useState<MistakeData[]>([]);
   const [section, setSection] = useState('Schedule');
   useEffect(() => {
+    // Use a query for cross-page links (the router can duplicate fragments
+    // on return), then keep the usual hash for tab switches and reloads.
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('section') === 'mistakes') {
+      url.searchParams.delete('section');
+      url.hash = 'mistakes';
+      window.history.replaceState(null, '', url);
+    }
     const restore = () => setSection(window.location.hash === '#mistakes' ? 'Mistakes'
       : window.location.hash === '#bookmarks' ? 'Bookmarks' : 'Schedule');
     restore();
@@ -545,24 +553,34 @@ export default function Dashboard() {
           </div>
         ) : section === 'Mistakes' && mistakes.length > 0 ? (
           <div className="space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-base sm:text-lg font-semibold">{mistakes.length} marked {mistakes.length === 1 ? 'ayah' : 'ayahs'}</h2>
+              <Button asChild size="xl" className="max-[400px]:has-[>svg]:px-3">
+                <Link href="/quran?mistakes=all"><Play/>{mistakes.length === 1 ? 'Practice' : 'Practice all'}</Link>
+              </Button>
+            </div>
             {Object.entries(groupedMistakes).map(([key, marks]) => {
               const surah = Number(key);
               const name = getSurahName(surah);
               return <section key={key} className="rounded-2xl overflow-hidden border bg-card divide-y">
-                <div className="flex items-center px-4 py-2 gap-3">
-                  <h2 className="font-semibold">{name}</h2>
-                  <span className="font-arabic text-lg text-primary" lang="ar" dir="rtl">{getSurahNameArabic(surah)}</span>
-                  {marks.length > 1 && <button type="button" className="reader-tool ml-auto h-11 text-muted-foreground"
+                <div className="flex items-center pl-4 pr-2 py-2 gap-1 sm:gap-3">
+                  <h3 className="mr-auto flex flex-col items-start sm:flex-row sm:items-center sm:gap-3 font-semibold">
+                    {name}<span className="font-arabic text-lg text-primary font-normal" lang="ar" dir="rtl">{getSurahNameArabic(surah)}</span>
+                  </h3>
+                  {marks.length > 1 && Object.keys(groupedMistakes).length > 1 &&
+                    <Link className="reader-tool text-primary h-11 shrink-0 max-[420px]:px-1" aria-label={'Practice only '+name}
+                      href={'/quran?mistakes=all&surah='+surah}><Play size={14}/><span>Practice<span className="hidden min-[421px]:inline"> surah</span></span></Link>}
+                  {marks.length > 1 && <button type="button" className="reader-tool h-11 text-muted-foreground shrink-0 max-[420px]:px-1.5"
                     aria-label={'Clear all mistakes in '+name} onClick={() => setShowMistakeDeleteConfirm({surah, deleteAll:true})}>Clear all</button>}
                 </div>
                 {marks.map(({ayah, wordPositions}) => <div key={ayah} className="flex items-center pr-2 hover:bg-secondary/40">
-                  <Link href={`/quran?ayah=${surah}:${ayah}`} aria-label={'Review '+name+', ayah '+ayah+', '+(wordPositions ? wordCountLabel(wordPositions.length) : 'whole ayah')}
+                  <Link href={`/quran?mistakes=${surah}:${ayah}`} aria-label={'Practice '+name+', ayah '+ayah+', '+(wordPositions ? wordCountLabel(wordPositions.length) : 'whole ayah')}
                     className="flex flex-1 items-center gap-3 py-4 px-4 text-sm font-medium focus-visible:-outline-offset-2">
                     <Flag className="text-warning shrink-0" size={16}/>
                     <span>Ayah {ayah}<span className="block text-xs text-muted-foreground mt-0.5">
                       {wordPositions ? wordCountLabel(wordPositions.length) : 'Whole ayah'}
                     </span></span>
-                    <span className="ml-auto text-primary flex items-center gap-1">Review<ChevronRight size={16}/></span>
+                    <span className="ml-auto text-primary flex items-center gap-1">Start here<ChevronRight size={16}/></span>
                   </Link>
                   <button className="grid size-11 place-items-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg"
                     onClick={() => setShowMistakeDeleteConfirm({surah, ayah})} aria-label={'Remove mistake at '+name+', ayah '+ayah}>
