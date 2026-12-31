@@ -55,3 +55,29 @@ test('the reader and practice use the same verse order for saved words and older
   assert.deepEqual(marks[2], words);
   assert.deepEqual(mistakesInVerseOrder({}), []);
 });
+
+test('surah dropdowns keep marks together in ayah order without reordering the source', () => {
+  const { groupMistakesBySurah } = require('../src/lib/mistakes.ts');
+  const input = [ordered[2], ordered[1], ordered[0]];
+  const groups = groupMistakesBySurah(input);
+  assert.deepEqual(Object.keys(groups), ['33', '67']);
+  assert.deepEqual(groups[33], ordered.slice(0, 2));
+  assert.deepEqual(groups[67], [ordered[2]]);
+  assert.deepEqual(input, [...ordered].reverse());
+  assert.deepEqual(groupMistakesBySurah([]), {});
+});
+
+test('custom practice mixes whole surahs with individual marks and stays scoped on jumps and removal', () => {
+  const { practiceSelection } = require('../src/lib/mistakePractice.ts');
+  const marks = [...ordered, {surah: 67, ayah: 9}, {surah: 112, ayah: 2}];
+  const groups = [marks.slice(0, 2), marks.slice(2, 4), marks.slice(4)];
+  const pick = practiceSelection(groups, new Set(['67:9', '33:57', '33:55']));
+  assert.equal(pick, '33,67:9');
+  const expected = [marks[0], marks[1], marks[3]];
+  assert.deepEqual(practiceQueue(marks, 'all', 0, pick), {marks: expected, index: 0});
+  assert.deepEqual(practiceQueue(marks, '67:9', 0, pick), {marks: expected, index: 2});
+  assert.deepEqual(practiceQueue(marks.slice(1), '33:55', 0, pick), {marks: expected.slice(1), index: 0});
+  assert.deepEqual(practiceQueue(marks, 'all', 0, '33:55,67:1').marks, [marks[0], marks[2]]);
+  assert.deepEqual(practiceQueue(marks, 'all', 0, '33,112').marks, [marks[0], marks[1], marks[4]]);
+  for (const empty of ['', '1:1', 'bad']) assert.deepEqual(practiceQueue(marks, 'all', 0, empty).marks, []);
+});

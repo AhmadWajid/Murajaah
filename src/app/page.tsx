@@ -3,7 +3,8 @@
 import { useState, useEffect, useMemo, useCallback, useTransition } from 'react';
 import Link from 'next/link';
 import { getAllMemorizationItems, updateMemorizationItem, removeMemorizationItem, getMistakesList, removeMistake, replaceReviewRange, saveReviewSettings as saveReviewSettingsDb, getBookmarks, removeBookmark, Bookmark as BookmarkType } from '@/lib/storageService';
-import { wordCountLabel } from '@/lib/mistakes';
+import { PracticePicker } from '@/components/MistakeGroups';
+import { groupMistakesBySurah, wordCountLabel } from '@/lib/mistakes';
 import { MistakeData } from '@/lib/storageService';
 import { addDaysInUserTimeZone, generateMemorizationId, getTodayISODate } from '@/lib/utils';
 import { MemorizationItem, resetDailyCompletions, getDueItems, dailyWorkload } from '@/lib/spacedRepetition';
@@ -407,23 +408,8 @@ export default function Dashboard() {
     setEditingItem(null);
   }, []);
 
-  // Group mistakes by surah - memoized
-  const groupedMistakes = useMemo(() => {
-    const grouped: { [surah: number]: MistakeData[] } = {};
-    mistakes.forEach(mistake => {
-      if (!grouped[mistake.surah]) {
-        grouped[mistake.surah] = [];
-      }
-      grouped[mistake.surah].push(mistake);
-    });
-    
-    // Sort ayahs within each surah
-    Object.keys(grouped).forEach(surah => {
-      grouped[parseInt(surah)].sort((a, b) => a.ayah - b.ayah);
-    });
-    
-    return grouped;
-  }, [mistakes]);
+  const [choosingMistakes, setChoosingMistakes] = useState(false);
+  const groupedMistakes = useMemo(() => groupMistakesBySurah(mistakes), [mistakes]);
 
   const refreshData = useCallback(() => {
     setIsRefreshing(true);
@@ -553,10 +539,18 @@ export default function Dashboard() {
           </div>
         ) : section === 'Mistakes' && mistakes.length > 0 ? (
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-base sm:text-lg font-semibold">{mistakes.length} marked {mistakes.length === 1 ? 'ayah' : 'ayahs'}</h2>
-              <Button asChild size="xl" className="max-[400px]:has-[>svg]:px-3">
-                <Link href="/quran?mistakes=all"><Play/>{mistakes.length === 1 ? 'Practice' : 'Practice all'}</Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="mr-auto text-base sm:text-lg font-semibold">{mistakes.length} <span className="max-[390px]:hidden">marked </span>{mistakes.length === 1 ? 'ayah' : 'ayahs'}</h2>
+              {mistakes.length > 1 && <Dialog open={choosingMistakes} onOpenChange={setChoosingMistakes}>
+                <DialogTrigger asChild><Button size="xl" variant="ghost" className="px-2 text-primary">Select</Button></DialogTrigger>
+                <DialogContent className="flex flex-col gap-2 p-4 bg-card rounded-2xl sm:max-w-sm max-h-[88dvh] overflow-y-auto">
+                  <DialogTitle>Choose mistakes</DialogTitle>
+                  <DialogDescription className="sr-only">Choose marked ayahs for this practice session.</DialogDescription>
+                  <PracticePicker groups={Object.values(groupedMistakes)} cancel={() => setChoosingMistakes(false)}/>
+                </DialogContent>
+              </Dialog>}
+              <Button asChild size="xl" className="max-[420px]:has-[>svg]:px-3">
+                <Link href="/quran?mistakes=all"><Play className="max-[380px]:hidden"/>{mistakes.length === 1 ? 'Practice' : 'Practice all'}</Link>
               </Button>
             </div>
             {Object.entries(groupedMistakes).map(([key, marks]) => {

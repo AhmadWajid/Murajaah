@@ -57,3 +57,10 @@ export function mistakesInVerseOrder(mistakes: Mistakes): MistakeData[] {
   }
   return marks.sort((a, b) => a.surah - b.surah || a.ayah - b.ayah)
 }
+
+export function groupMistakesBySurah(marks: MistakeData[]) {
+  const grouped: Record<number, MistakeData[]> = {}
+  for (const mark of marks) (grouped[mark.surah] ??= []).push(mark)
+  for (const group of Object.values(grouped)) group.sort((a, b) => a.ayah - b.ayah)
+  return grouped
+}

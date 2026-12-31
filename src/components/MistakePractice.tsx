@@ -38,7 +38,7 @@ const reference = ({surah, ayah}: MistakeData) => surah + ':' + ayah
 
 type Session = Awaited<ReturnType<typeof loadPractice>>
 
-export default function MistakePractice({start, scope}: {start: string; scope: number}) {
+export default function MistakePractice({start, scope, pick}: {start: string; scope: number; pick: string | null}) {
   const [data, setData] = useState<Session | null>()
   const [retry, setRetry] = useState(0)
   useEffect(() => {
@@ -49,7 +49,7 @@ export default function MistakePractice({start, scope}: {start: string; scope: n
   }, [retry])
 
   if (data === undefined) return <main className={styles.surface}><LoadingPlaceholder view="review"/></main>
-  const {marks, index} = practiceQueue(data?.ordered ?? [], start, scope)
+  const {marks, index} = practiceQueue(data?.ordered ?? [], start, scope, pick)
   if (!data || !marks.length) return <main className="min-h-dvh grid place-content-center justify-items-center gap-4">
     <p role="status">{data ? 'No marked ayahs to practice here.' : 'Couldn’t load your mistakes.'}</p>
     {!data && <Button onClick={() => {setData(undefined); setRetry(n => n+1)}}>Try again</Button>}

@@ -56,7 +56,7 @@ export default function QuranPage() {
 function QuranRoute() {
   const params = useSearchParams();
   const practice = params.get('mistakes');
-  if (practice) return <MistakePractice start={practice} scope={Number(params.get('surah'))}/>;
+  if (practice) return <MistakePractice start={practice} scope={Number(params.get('surah'))} pick={params.get('pick')}/>;
   const id = params.get('review');
   if (id && params.get('reader') !== '1') return <ReviewSession key={id} id={id} />;
   return <QuranPageContent />;
