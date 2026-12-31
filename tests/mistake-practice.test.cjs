@@ -31,3 +31,27 @@ test('reveal uncovers only the current prompt and read mode never conceals words
   assert.deepEqual(practiceVisibility('ayah', false), { hideMistake: false, hideWords: true });
   assert.deepEqual(practiceVisibility('read', false), open);
 });
+
+test('a whole-ayah flag can be narrowed to a phrase in either direction and refined by word', () => {
+  const { mistakeRange, updateMistake } = require('../src/lib/mistakes.ts');
+  const words = ['۞', 'a', 'b', 'a', 'c'].map((text, i) => ({ text, word: i + 1 }));
+  assert.deepEqual(mistakeRange(words, 1, 3), [2, 3]);
+  assert.deepEqual(mistakeRange(words, 4, 4), [4]);
+  assert.deepEqual(mistakeRange(words, 2, 4), [2, 3, 4]);
+  const full = updateMistake({}, 30, 28, 'ayah');
+  const phrase = updateMistake(full, 30, 28, mistakeRange(words, 4, 2));
+  assert.deepEqual(phrase['30:28'].wordPositions, [2, 3, 4]);
+  const refined = updateMistake(phrase, 30, 28, [2, 4]);
+  assert.deepEqual(Object.keys(refined), ['30:28']);
+  assert.deepEqual(refined['30:28'].wordPositions, [2, 4]);
+  assert.equal(updateMistake(refined, 30, 28, 'ayah')['30:28'].wordPositions, undefined);
+});
+
+test('the reader and practice use the same verse order for saved words and older flags', () => {
+  const { mistakesInVerseOrder } = require('../src/lib/mistakes.ts');
+  const words = { ...ordered[0], timestamp: '2026-12-29T12:00:00Z' };
+  const marks = mistakesInVerseOrder({ '33:55': words, '2:12': true, '2:3': true, '2:2': false });
+  assert.deepEqual(marks.map(m => [m.surah, m.ayah]), [[2, 3], [2, 12], [33, 55]]);
+  assert.deepEqual(marks[2], words);
+  assert.deepEqual(mistakesInVerseOrder({}), []);
+});

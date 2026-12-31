@@ -1,5 +1,5 @@
 import { MemorizationItem, updateIndividualAyahRating } from './spacedRepetition';
-import { updateMistake, type MistakeData, type MistakeSelection } from './mistakes';
+import { mistakesInVerseOrder, updateMistake, type MistakeData, type MistakeSelection } from './mistakes';
 import { STORAGE } from './constants';
 import { getTodayISODate } from './utils';
 
@@ -362,33 +362,7 @@ export const getMistakesList = (): MistakeData[] => {
 };
 
 // Get mistakes sorted by verse order (surah number then ayah number)
-export const getMistakesInVerseOrder = (): MistakeData[] => {
-  const mistakes = getMistakes();
-  const mistakesList: MistakeData[] = [];
-  
-  Object.entries(mistakes).forEach(([key, value]) => {
-    if (typeof value === 'object' && value !== null && 'timestamp' in value) {
-      // New format with timestamp
-      mistakesList.push(value as MistakeData);
-    } else if (typeof value === 'boolean' && value === true) {
-      // Legacy format - convert to new format
-      const [surah, ayah] = key.split(':').map(Number);
-      mistakesList.push({
-        timestamp: new Date().toISOString(), // Default timestamp for legacy data
-        surah,
-        ayah
-      });
-    }
-  });
-  
-  // Sort by verse order (surah first, then ayah)
-  return mistakesList.sort((a, b) => {
-    if (a.surah !== b.surah) {
-      return a.surah - b.surah;
-    }
-    return a.ayah - b.ayah;
-  });
-};
+export const getMistakesInVerseOrder = () => mistakesInVerseOrder(getMistakes());
 
 // Get the next mistake in strict verse order after the current position
 export const getNextMistakeInVerseOrder = (currentSurah: number, currentAyah: number, _pageAyahs?: Array<{ surah?: { number: number }; numberInSurah: number }>): MistakeData | null => {

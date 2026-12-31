@@ -226,7 +226,7 @@ function Passage({item, items, next, verses, mistakes: initialMistakes, fontSize
         <button aria-pressed={hidden} onClick={() => setHidden(!hidden)}>
           {hidden ? <><Eye size={17}/>End recall</> : <><EyeOff size={17}/>Hide text</>}
         </button>
-        <MistakeButton key={active} review surah={surah} ayah={active} words={verses[position].words}
+        <MistakeButton key={active} variant="review" surah={surah} ayah={active} words={verses[position].words}
           mistake={mistake} hidden={hidden} onOpen={() => { if (track) setPaused(true) }}
           onSaved={(_, updated) => setMistakes(updated)}/>
       </div>

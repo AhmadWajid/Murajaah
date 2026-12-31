@@ -13,6 +13,14 @@ export function markedWords(mistake?: MistakeData | boolean) {
   return mistake && typeof mistake === 'object' ? mistake.wordPositions : undefined
 }
 
+// Preserve the edition's one-based positions even when a non-word symbol
+// (such as the rub el hizb marker) precedes the phrase.
+export function mistakeRange(words: { word: number; text: string }[], from: number, to: number) {
+  const start = Math.min(from, to)
+  const end = Math.max(from, to)
+  return words.filter(w => w.text !== '۞' && w.word >= start && w.word <= end).map(w => w.word)
+}
+
 export function wordCountLabel(count: number) {
   return count === 1 ? '1 word' : count + ' words'
 }
@@ -34,4 +42,18 @@ export function updateMistake(mistakes: Mistakes, surah: number, ayah: number, s
     next[key] = { surah, ayah, timestamp: new Date().toISOString(), ...(wordPositions && { wordPositions }) }
   }
   return next
+}
+
+export function mistakesInVerseOrder(mistakes: Mistakes): MistakeData[] {
+  const marks: MistakeData[] = []
+  for (const [key, value] of Object.entries(mistakes)) {
+    if (value === true) {
+      // Older whole-ayah flags only stored the reference.
+      const [surah, ayah] = key.split(':').map(Number)
+      marks.push({ surah, ayah, timestamp: new Date().toISOString() })
+    } else if (value && typeof value === 'object' && 'timestamp' in value) {
+      marks.push(value)
+    }
+  }
+  return marks.sort((a, b) => a.surah - b.surah || a.ayah - b.ayah)
 }

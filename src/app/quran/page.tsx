@@ -852,8 +852,6 @@ function QuranPageContent() {
             showWordByWordTooltip={showWordByWordTooltip}
             onToggleWordByWordTooltip={() => setShowWordByWordTooltip((prev) => !prev)}
             currentAyah={currentAyah}
-            onNavigateToNextMistake={handleNavigateToAyah}
-            pageData={pageData}
             mistakes={mistakes}
           />
         }

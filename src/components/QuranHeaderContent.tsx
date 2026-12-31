@@ -1,14 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Button } from './ui/button';
 import { Switch } from './ui/switch';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
 import ReaderIndex from './ReaderIndex';
 import type { ReadingLayout } from '@/lib/readerPage';
-import { Flag, Rows3, AlignJustify, PanelLeft, ChevronDown, Plus, ChevronLeft, ChevronRight, Settings, Volume2, Search, X, Palette, TriangleAlert } from 'lucide-react';
-import { getNextMistakeInVerseOrder, getPreviousMistakeInVerseOrder, type MistakeData } from '@/lib/storageService';
+import { Flag, Rows3, AlignJustify, PanelLeft, ChevronDown, Plus, ChevronLeft, ChevronRight, Settings, Volume2, Search, X, Palette } from 'lucide-react';
+import { mistakesInVerseOrder, type Mistakes } from '@/lib/mistakes';
+import ReaderMistakes from './ReaderMistakes';
 import { useTajweedFocus } from './TajweedFocus';
 import TajweedLegend, { topicNames } from './TajweedLegend';
 import ReciterPicker from './ReciterPicker';
@@ -42,9 +43,7 @@ interface QuranHeaderContentProps {
   showWordByWordTooltip?: boolean;
   onToggleWordByWordTooltip?: () => void;
   currentAyah?: number;
-  onNavigateToNextMistake?: (surahNumber: number, ayahNumber: number) => void;
-  pageData?: any;
-  mistakes?: Record<string, MistakeData | boolean>;
+  mistakes?: Mistakes;
   hideWords: boolean;
   onToggleHideWords: () => void;
   hideWordsDelay: number;
@@ -55,7 +54,7 @@ const tools = {
   display: {label: 'Reading layout', icon: Rows3, hint: 'Text size, translation and self-test'},
   tajweed: {label: 'Tajweed colors', icon: Palette, hint: 'Highlight a rule or turn colors off'},
   reciter: {label: 'Reciter', icon: Volume2, hint: 'Choose a voice for playback'},
-  mistakes: {label: 'Mistakes', icon: TriangleAlert, hint: 'Jump to a marked ayah'},
+  mistakes: {label: 'Mistakes', icon: Flag, hint: 'Jump to a mark or practice'},
 };
 type Tool = keyof typeof tools;
 
@@ -114,7 +113,7 @@ function DisplaySettings(p: QuranHeaderContentProps) {
 export default function QuranHeaderContent(props: QuranHeaderContentProps) {
   const {currentPage, currentSurah, totalPages, onPageChange, onNavigateToAyah, surahList,
     layoutMode, selectedReciter, onReciterChange, onEnhancedMemorization, currentAyah = 1,
-    onNavigateToNextMistake, pageData, mistakes} = props;
+    mistakes} = props;
   const {topic} = useTajweedFocus();
   const [panel, setPanel] = useState<Tool | 'settings' | null>(null);
   const toolbar = useRef<HTMLDivElement>(null);
@@ -137,7 +136,7 @@ export default function QuranHeaderContent(props: QuranHeaderContentProps) {
     function escape(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         e.preventDefault();
-        if (panel === 'settings') dismiss();
+        if (panel === 'settings' || (panel === 'mistakes' && opener.current?.hasAttribute('data-browse'))) dismiss();
         else setPanel('settings');
       }
     }
@@ -172,28 +171,9 @@ export default function QuranHeaderContent(props: QuranHeaderContentProps) {
     return () => document.removeEventListener('keydown', handler);
   }, []);
 
-  const [nextMistake, setNextMistake] = useState<MistakeData | null>(null);
-  const [prevMistake, setPrevMistake] = useState<MistakeData | null>(null);
-  useEffect(() => {
-    const loadMistakes = async () => {
-      try {
-        const [next, prev] = await Promise.all([
-          getNextMistakeInVerseOrder(currentSurah, currentAyah, pageData?.ayahs),
-          getPreviousMistakeInVerseOrder(currentSurah, currentAyah, pageData?.ayahs),
-        ]);
-        setNextMistake(next);
-        setPrevMistake(prev);
-      } catch (error) {
-        console.error('Error loading mistakes:', error);
-        setNextMistake(null);
-        setPrevMistake(null);
-      }
-    };
-    loadMistakes();
-  }, [currentSurah, currentAyah, pageData, mistakes]);
-
-
-  const hasMistakes = mistakes && Object.values(mistakes).some(Boolean);
+  const ordered = useMemo(() => mistakesInVerseOrder(mistakes ?? {}), [mistakes]);
+  const hasMistakes = ordered.length > 0;
+  const current = currentSurah + ':' + currentAyah;
   const step = layoutMode === 'spread' ? 2 : 1;
   return (
     <>
@@ -227,14 +207,20 @@ export default function QuranHeaderContent(props: QuranHeaderContentProps) {
             disabled={currentPage <= step}><ChevronRight size={17}/></button>
         </div>
         <div className="reader-tools relative" ref={toolbar}>
-          {hasMistakes &&
-            <Link href={`/quran?mistakes=${currentSurah}:${currentAyah}`} title="Practice mistakes" aria-label="Practice mistakes"
+          {hasMistakes && <>
+            <Link href={'/quran?mistakes=' + current} title="Practice mistakes" aria-label="Practice mistakes"
               className="reader-tool text-primary">
               <Flag size={17}/><span className="hidden md:inline">Practice mistakes</span>
-            </Link>}
+            </Link>
+            <button data-browse className="reader-tool hidden md:flex px-2 -ml-1" aria-label="Browse mistakes" title="Browse mistakes"
+              aria-haspopup="dialog" aria-expanded={panel === 'mistakes'}
+              onClick={e => {opener.current = e.currentTarget; setPanel(panel === 'mistakes' ? null : 'mistakes')}}>
+              <ChevronDown size={16}/>
+            </button>
+          </>}
           <button className="reader-tool" aria-label="Reader settings" title="Reader settings"
-            aria-haspopup="dialog" aria-expanded={!!panel} aria-controls={panel ? 'reader-options' : undefined}
-            onClick={e => {opener.current = e.currentTarget; setPanel(panel ? null : 'settings')}}>
+            aria-haspopup="dialog" aria-expanded={!!panel && panel !== 'mistakes'} aria-controls={panel ? 'reader-options' : undefined}
+            onClick={e => {opener.current = e.currentTarget; setPanel(panel && panel !== 'mistakes' ? null : 'settings')}}>
             <Settings size={18}/><span className="hidden md:inline">Settings</span>
           </button>
           {onEnhancedMemorization && <Button size="lg" title="Add review" aria-label="Add review"
@@ -253,12 +239,13 @@ export default function QuranHeaderContent(props: QuranHeaderContentProps) {
             </div>
             {panel === 'settings' && <div className="overflow-y-auto overscroll-contain p-2">
               {(Object.keys(tools) as Tool[]).map(key => {
-                if (key === 'mistakes' && (!onNavigateToNextMistake || (!prevMistake && !nextMistake))) return null;
+                if (key === 'mistakes' && !hasMistakes) return null;
                 const {label, icon: Icon, hint} = tools[key];
                 return <button key={key} className="flex gap-3 items-center rounded-xl hover:bg-muted text-left w-full px-3 py-3.5"
                   onClick={() => setPanel(key)}>
                   <Icon size={18} className="text-primary shrink-0"/>
                   <span className="flex-1 text-sm font-semibold">{label}
+                    {key === 'mistakes' && <span className="ml-2 rounded-md bg-secondary px-1.5 py-0.5 text-xs text-primary">{ordered.length}</span>}
                     <span className="block text-xs font-normal text-muted-foreground mt-1">
                       {key === 'tajweed' && topic ? topicNames[topic] ?? 'Colors off' : hint}
                     </span>
@@ -270,13 +257,11 @@ export default function QuranHeaderContent(props: QuranHeaderContentProps) {
             {panel === 'tajweed' && <TajweedLegend close={dismiss}/>}
             {panel === 'reciter' && <ReciterPicker selected={selectedReciter} choose={id => {onReciterChange(id); dismiss();}}/>}
             {panel === 'display' && <DisplaySettings {...props}/>}
-            {panel === 'mistakes' && <div className="px-3 pb-3">
-              {[prevMistake, nextMistake].map((m,i) => m && <button key={i}
-                className="w-full flex justify-between rounded-lg text-sm py-3 px-2 hover:bg-muted"
-                onClick={() => {dismiss(); onNavigateToNextMistake?.(m.surah, m.ayah);}}>
-                {i ? 'Next' : 'Previous'} mistake <span className="text-primary">{m.surah}:{m.ayah}</span>
-              </button>)}
-            </div>}
+            {panel === 'mistakes' && <ReaderMistakes ordered={ordered} current={current}
+              jump={(surah, ayah) => {
+                if (!props.indexOpen || layoutMode !== 'single' || !window.matchMedia('(min-width: 1024px)').matches) dismiss();
+                onNavigateToAyah(surah, ayah);
+              }}/>}
           </div>}
         </div>
       </div>

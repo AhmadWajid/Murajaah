@@ -2,14 +2,15 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Flag, Pause, Play, TextQuote } from 'lucide-react'
+import { ArrowLeft, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Pause, Play, TextQuote } from 'lucide-react'
 import { practiceQueue, practiceVisibility, type PracticeMode } from '@/lib/mistakePractice'
-import { wordCountLabel, type MistakeData } from '@/lib/mistakes'
+import { mistakesInVerseOrder, type MistakeData } from '@/lib/mistakes'
 import { getSurahName } from '@/lib/quran'
 import { getReviewPassage } from '@/lib/readerPage'
 import { resolveReciterId } from '@/lib/recitations'
 import { getMistakesInVerseOrder, loadFontSettings, loadSelectedReciter } from '@/lib/storageService'
 import AudioPlayer from './AudioPlayer'
+import MistakeButton, { type MistakeSaved } from './MistakeButton'
 import LoadingPlaceholder from './LoadingPlaceholder'
 import { AyahMarker, PassageHeading } from './PassageText'
 import { TajweedAyahText } from './TajweedAyahText'
@@ -54,11 +55,14 @@ export default function MistakePractice({start, scope}: {start: string; scope: n
     {!data && <Button onClick={() => {setData(undefined); setRetry(n => n+1)}}>Try again</Button>}
     <Link className="text-primary underline" href="/?section=mistakes" replace>Back to mistakes</Link>
   </main>
-  return <Practice marks={marks} index={index} fontSize={data.fontSize} reciterId={data.reciterId}/>
+  const onSaved: MistakeSaved = (_, updated) => {
+    setData({ ...data, ordered: mistakesInVerseOrder(updated) })
+  }
+  return <Practice onSaved={onSaved} marks={marks} index={index} fontSize={data.fontSize} reciterId={data.reciterId}/>
 }
 
-function Practice({marks, index, fontSize, reciterId}: {
-  marks: MistakeData[]; index: number; fontSize: number; reciterId: string
+function Practice({marks, index, fontSize, reciterId, onSaved}: {
+  marks: MistakeData[]; index: number; onSaved: MistakeSaved; fontSize: number; reciterId: string
 }) {
   const [mode, setMode] = useState<PracticeMode>('marks')
   const [context, setContext] = useState<boolean>()
@@ -95,6 +99,7 @@ function Practice({marks, index, fontSize, reciterId}: {
     </div>
 
     <PracticeAyah key={ref} mark={mark} mode={mode} context={context} setContext={setContext}
+      onSaved={(key, updated) => {setRevealed(false); onSaved(key, updated)}}
       revealed={revealed} onReveal={() => setRevealed(value => !value)}
       fontSize={fontSize} reciterId={reciterId} before={marks[previous]} after={marks[next]}
       step={direction => jump(direction === 1 ? next : previous)}/>
@@ -124,8 +129,8 @@ function Practice({marks, index, fontSize, reciterId}: {
 }
 
 // Remount on every jump so individual hints and audio never carry over.
-function PracticeAyah({mark, mode, context, setContext, revealed, onReveal, fontSize, reciterId, before, after, step}: {
-  mark: MistakeData; mode: PracticeMode; context?: boolean; setContext: (show: boolean) => void
+function PracticeAyah({mark, onSaved, mode, context, setContext, revealed, onReveal, fontSize, reciterId, before, after, step}: {
+  mark: MistakeData; onSaved: MistakeSaved; mode: PracticeMode; context?: boolean; setContext: (show: boolean) => void
   revealed: boolean; onReveal: () => void
   fontSize: number; reciterId: string; before: MistakeData; after: MistakeData; step: (direction: -1 | 1) => void
 }) {
@@ -135,6 +140,7 @@ function PracticeAyah({mark, mode, context, setContext, revealed, onReveal, font
   const [listening, setListening] = useState(false)
   const [paused, setPaused] = useState(false)
   const sheet = useRef<HTMLDivElement>(null)
+  const heading = useRef<HTMLDivElement>(null)
   const target = useRef<HTMLDivElement>(null)
   const swipe = useRef<{x: number; y: number} | null>(null)
   const verse = lines?.at(-1)
@@ -156,24 +162,27 @@ function PracticeAyah({mark, mode, context, setContext, revealed, onReveal, font
     const viewport = sheet.current
     const current = target.current
     if (!viewport || !current) return
+    // Measure the header in its original position, before it sticks.
+    viewport.scrollTop = 0
     const frame = viewport.getBoundingClientRect()
     const rect = current.getBoundingClientRect()
+    const headerHeight = heading.current?.offsetHeight ?? 0
+    const available = frame.height - headerHeight
     // Keep the whole ayah in view when possible. On long ayahs, land
     // near the first missed word with room for the words that follow it.
     let offset = rect.bottom - frame.bottom + 20
-    if (rect.height + 20 > frame.height) {
+    if (rect.height + 20 > available) {
       const first = current.querySelector('[data-mistake]')
       offset = showCue || mode === 'ayah' || !first
-        ? rect.top - frame.top - frame.height * (showCue ? .4 : 0)
-        : first.getBoundingClientRect().top - frame.top - frame.height * .45
+        ? rect.top - frame.top - headerHeight - available * (showCue ? .4 : 0)
+        : first.getBoundingClientRect().top - frame.top - headerHeight - available * .45
     }
     // Avoid stopping halfway through the surah heading.
-    const top = Math.max(0, viewport.scrollTop + offset)
-    const heading = viewport.querySelector('h1')
-    const referenceTop = heading ? heading.getBoundingClientRect().top - frame.top + viewport.scrollTop : 0
+    const top = Math.max(0, offset)
+    const referenceTop = heading.current ? heading.current.getBoundingClientRect().top - frame.top : 0
     viewport.scrollTop = top > referenceTop / 2 ? Math.max(top, referenceTop - 12) : top
   }
-  useLayoutEffect(locate, [lines, showCue, mode, listening])
+  useLayoutEffect(locate, [lines, showCue, mode, listening, mark])
 
   useEffect(() => {
     function keyboard(event: KeyboardEvent) {
@@ -195,6 +204,7 @@ function PracticeAyah({mark, mode, context, setContext, revealed, onReveal, font
   return <>
     <div className={styles.sheet + ' ' + styles.practiceSheet} ref={sheet} role="region" aria-label="Mistake practice"
       onTouchStart={event => {
+        if (!event.currentTarget.contains(event.target as Node)) return
         const touch = event.touches[0]
         swipe.current = event.touches.length === 1 ? {x:touch.clientX,y:touch.clientY} : null
       }}
@@ -208,13 +218,11 @@ function PracticeAyah({mark, mode, context, setContext, revealed, onReveal, font
         if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(point.clientY - start.y)) step(dx < 0 ? 1 : -1)
       }}>
       <PassageHeading surah={surah}/>
-      <h1 className="flex items-center gap-2 justify-center text-sm font-semibold mb-5" aria-live="polite">
-        {getSurahName(surah)} {reference(mark)}
-        <span className="text-muted-foreground font-normal inline-flex gap-1.5 items-center">
-          <Flag size={14} className="text-warning" fill="currentColor"/>
-          {wordPositions ? wordCountLabel(wordPositions.length) : 'Whole ayah'}
-        </span>
-      </h1>
+      <div ref={heading} className="sticky top-0 z-10 bg-card flex items-center gap-2 justify-center text-sm mb-2 py-1 min-h-13">
+        <h1 className="font-semibold" aria-live="polite">{getSurahName(surah)} {reference(mark)}</h1>
+        {verse && <MistakeButton variant="practice" surah={surah} ayah={ayah} words={verse.words}
+          mistake={mark} onOpen={() => { if (listening) setPaused(true) }} onSaved={onSaved}/>}
+      </div>
       <div className={styles.focus}>
         {showCue && cue && <div className={styles.cue} aria-label="Previous ayah" dir="rtl" lang="ar">
           <TajweedAyahText ayahText={cue.text} words={cue.words} surahNumber={surah} ayahNumber={cue.ayah}
