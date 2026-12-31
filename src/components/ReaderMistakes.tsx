@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import PracticeLink from './PracticeLink'
 import { useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, ListChecks, Play, Search, X } from 'lucide-react'
 import { matchesSurah, MistakeGroups, normalizeSearch, PracticePicker } from './MistakeGroups'
@@ -54,9 +54,9 @@ export default function ReaderMistakes({ ordered, current, jump }: {
       </button>)}
     </div>}
     {query === null ? <div className="flex items-center gap-1 pl-1 text-xs font-semibold text-muted-foreground">
-      <Link href={'/quran?mistakes=' + reference(start)} className="flex gap-1.5 items-center min-h-11 px-1 mr-auto text-primary hover:underline">
+      <PracticeLink href={'/quran?mistakes=' + reference(start)} className="flex gap-1.5 items-center min-h-11 px-1 mr-auto text-primary hover:underline">
         <Play size={14}/>{count === 1 ? 'Practice' : 'Practice all'}
-      </Link>
+      </PracticeLink>
       {count > 1 && <button className="reader-tool text-primary min-h-11" onClick={() => setChoosing(true)}>
         <ListChecks size={16}/>Select
       </button>}

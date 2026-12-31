@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import PracticeLink from './PracticeLink';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Button } from './ui/button';
 import { Switch } from './ui/switch';
@@ -208,10 +208,10 @@ export default function QuranHeaderContent(props: QuranHeaderContentProps) {
         </div>
         <div className="reader-tools relative" ref={toolbar}>
           {hasMistakes && <>
-            <Link href={'/quran?mistakes=' + current} title="Practice mistakes" aria-label="Practice mistakes"
+            <PracticeLink href={'/quran?mistakes=' + current} title="Practice mistakes" aria-label="Practice mistakes"
               className="reader-tool text-primary">
               <Flag size={17}/><span className="hidden md:inline">Practice mistakes</span>
-            </Link>
+            </PracticeLink>
             <button data-browse className="reader-tool hidden md:flex px-2 -ml-1" aria-label="Browse mistakes" title="Browse mistakes"
               aria-haspopup="dialog" aria-expanded={panel === 'mistakes'}
               onClick={e => {opener.current = e.currentTarget; setPanel(panel === 'mistakes' ? null : 'mistakes')}}>

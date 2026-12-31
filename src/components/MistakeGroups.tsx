@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import PracticeLink from './PracticeLink'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ChevronDown, Play, Search } from 'lucide-react'
 import { getSurahName, getSurahNameArabic } from '@/lib/quran'
@@ -88,10 +88,10 @@ export function MistakeGroups(props: GroupProps) {
             })}
           </div>
           {!selected && !search && groups.length > 1 &&
-            <Link href={'/quran?mistakes=all&surah=' + surah} aria-label={'Practice only ' + name}
+            <PracticeLink href={'/quran?mistakes=all&surah=' + surah} aria-label={'Practice only ' + name}
               className="flex min-h-11 items-center justify-center gap-1.5 text-xs font-semibold text-primary mt-1 rounded-lg hover:bg-secondary">
               <Play size={14}/>Practice {name}
-            </Link>}
+            </PracticeLink>}
         </div>}
       </section>
     })}
@@ -131,7 +131,7 @@ export function PracticePicker({ groups, initialSurah, cancel }: {
     <div className="flex gap-2 shrink-0 border-t pt-3">
       <Button size="xl" variant="ghost" className="px-3" onClick={cancel}>Cancel</Button>
       {pick ? <Button size="xl" className="flex-1 px-2 text-sm" asChild>
-        <Link href={'/quran?mistakes=all&pick=' + pick}>Practice {count} {count === 1 ? 'ayah' : 'ayahs'}</Link>
+        <PracticeLink href={'/quran?mistakes=all&pick=' + pick}>Practice {count} {count === 1 ? 'ayah' : 'ayahs'}</PracticeLink>
       </Button> : <Button size="xl" className="flex-1" disabled>Practice</Button>}
     </div>
   </>
